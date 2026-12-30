@@ -57,6 +57,9 @@
 #     rule_info(K, rule)            what bindings(K, rule, env) needs, kept with the rule
 #     bindings(K, rule, env)        a match's bindings, completed, or nothing to reject it
 #     normal_integrand(K, u)        u as the rules expect it
+#     cycle_key(K, u)               u up to constant factors, for the cycle test in int: an
+#                                   integrand whose key is on the stack, and which is not its own
+#                                   key, is a cycle. The default is u (no such test)
 #     before_rules(K, st, u, depth) an antiderivative without the rules, or nothing
 #     after_rules(K, st, u, depth)  one when no rule gives it, or nothing. Both can call
 #                                   int(st, v, depth + 1).
@@ -87,6 +90,7 @@ pattern_form(::Kernel, p) = normal_pattern(p)
 rule_info(::Kernel, rule) = nothing
 bindings(::Kernel, rule, env) = env
 normal_integrand(K::Kernel, u) = collect_sums(K, u, intvar(K))
+cycle_key(::Kernel, u) = u
 before_rules(::Kernel, st, u, depth) = nothing
 after_rules(::Kernel, st, u, depth) = nothing
 tidy(::Kernel, v) = v
