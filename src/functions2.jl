@@ -73,6 +73,10 @@ end
 _number(u, what) = isexactnum(u) ? numval(u) : throw(OSRError("$what: not a number"))
 @osrfunc Denominator(K, u) = number(K, denominator(_number(u, "Denominator")))
 @osrfunc Numerator(K, u) = number(K, numerator(_number(u, "Numerator")))
+# of exact rationals, as Mathematica's: GCD[1/2, 1/3] is 1/6. (Without it, 1.1.3.2 #87,
+# x^m (a + b x^n)^p with GCD[m + 1, n] > 1 to a power of x^k, does not load, and later
+# rules meant for the other cases take those integrals: x/(a + b x^6) went wrong.)
+@osrfunc GCD(K, us...) = number(K, reduce(Base.gcd, (_number(u, "GCD") for u in us)))
 # IntPart + FracPart is u; of a sum, term by term, of anything not a number, 0 and itself
 intpart(K, u) = isexactnum(u) ? number(K, trunc(BigInt, numval(u))) :
     issum(u) ? add(K, [intpart(K, t) for t in terms(K, u)]) : zero_(K)
