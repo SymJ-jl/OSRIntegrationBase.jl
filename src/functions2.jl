@@ -71,8 +71,31 @@ end
 # ---- numbers
 
 _number(u, what) = isexactnum(u) ? numval(u) : throw(OSRError("$what: not a number"))
-@osrfunc Denominator(K, u) = number(K, denominator(_number(u, "Denominator")))
-@osrfunc Numerator(K, u) = number(K, numerator(_number(u, "Numerator")))
+# Numerator and Denominator of any expression, as Mathematica's: the factors with a negative
+# exponent go to the denominator, and an exact rational, or a power of one, is split:
+# Numerator[Sqrt[2/3]] is Sqrt[2], Denominator[3 x/y^2] is y^2. (Rules such as 1.1.3.1 #54,
+# 1/(a + b x^4), take Numerator[Rt[-a/b, 2]]: with numbers only, they failed on every a/b
+# that is not a square, and 1.1.3.1 #42 gave a hypergeometric answer.)
+_negexp(e) = (isnum(e) && real(numval(e)) < 0) || (isprod(e) && real(coef(e)) < 0)
+function numer_denom(K, u)
+    isexactnum(u) && return (number(K, numerator(numval(u))), number(K, denominator(numval(u))))
+    num, den = Any[], Any[]
+    if isprod(u)
+        c = coef(u)
+        c isa Union{Integer,Rational} ? (push!(num, number(K, numerator(c))); push!(den, number(K, denominator(c)))) :
+            push!(num, number(K, c))
+    end
+    for (b, e) in (isprod(u) ? factorpairs(u) : (base_exp(K, u),))
+        ps = isexactnum(b) && !isintnum(b) ?
+            ((number(K, numerator(numval(b))), e), (number(K, denominator(numval(b))), neg(K, e))) : ((b, e),)
+        for (b1, e1) in ps
+            _negexp(e1) ? push!(den, pow(K, b1, neg(K, e1))) : push!(num, pow(K, b1, e1))
+        end
+    end
+    (mul(K, num), mul(K, den))
+end
+@osrfunc Numerator(K, u) = numer_denom(K, u)[1]
+@osrfunc Denominator(K, u) = numer_denom(K, u)[2]
 # of exact rationals, as Mathematica's: GCD[1/2, 1/3] is 1/6. (Without it, 1.1.3.2 #87,
 # x^m (a + b x^n)^p with GCD[m + 1, n] > 1 to a power of x^k, does not load, and later
 # rules meant for the other cases take those integrals: x/(a + b x^6) went wrong.)
