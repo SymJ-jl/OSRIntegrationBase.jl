@@ -132,13 +132,14 @@ mutable struct State{R<:RuleSet}
     stack::Vector{Any}                         # the integrands being integrated
     done::Dict{Any,Any}                        # integrand => its antiderivative, or nothing
     prints::Vector{Any}                        # their fingerprints
+    keys::Vector{Any}                          # their cycle keys (cycle_key)
     low::Int                                   # the lowest place on the stack a cycle went to
     block_left::Float64                        # seconds left for trial integrals (Block)
     partial::Dict{Any,Any}                     # integrand => its partial result: partial.jl
     cand::Any                                  # the current one's first partial result, or nothing
     cycled::Bool                               # the last failure of int was a cycle
 end
-State(R::RuleSet, deadline) = State(R, Rule[], deadline, Any[], Dict{Any,Any}(), Any[], typemax(Int), BLOCK_TIME[], Dict{Any,Any}(), nothing, false)
+State(R::RuleSet, deadline) = State(R, Rule[], deadline, Any[], Dict{Any,Any}(), Any[], Any[], typemax(Int), BLOCK_TIME[], Dict{Any,Any}(), nothing, false)
 _check_deadline(st) = time() > st.deadline && throw(TimedOut())
 const MAXDEPTH = 200
 
@@ -198,9 +199,17 @@ function int(st::State, u, depth)
         same = findall(p -> _alike(fp, p), st.prints)
         length(same) < 3 || (i = same[1])
     end
+    # an integrand that is a constant multiple of one on the stack, up to the content of its
+    # sums, is a cycle at once: 6.3.1 #62 went 1/(c + d x)^2 -> (expanded, the perfect square)
+    # 1/(2 d^2 x + 2 c d)^2 -> 1/(8 d^4 x + 8 c d^3)^2 -> ..., in forms that alternate, so that
+    # three alike fingerprints took 20 levels and 1,289 integrands. One that is its own key is
+    # not one: taking a constant out of a sum, 1/(c sin(x) - c) -> 1/(sin(x) - 1)/c, is progress.
+    key = cycle_key(K, u)
+    i === nothing && !isequal(key, u) && (i = findfirst(v -> isequal(v, key), st.keys))
     i === nothing || (st.low = min(st.low, i); st.cycled = true; return nothing)        # a cycle
     push!(st.stack, u)
     push!(st.prints, fp)
+    push!(st.keys, key)
     pos, low = length(st.stack), st.low
     st.low = typemax(Int)
     cand, st.cand = st.cand, nothing
@@ -213,6 +222,7 @@ function int(st::State, u, depth)
     finally
         pop!(st.stack)
         pop!(st.prints)
+        pop!(st.keys)
         st.cand = cand
     end
     # a failure is remembered unless a cycle to an integrand outside u cut it short
