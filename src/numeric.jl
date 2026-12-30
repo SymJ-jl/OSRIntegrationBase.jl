@@ -119,8 +119,11 @@ function dvalue(K, u, env, x::Symbol, ::Type{T}) where {T}
         v, dv = isprod(u) ? Complex{T}(coef(u)) : one(Complex{T}), o
         for (b, e) in (isprod(u) ? factorpairs(u) : (base_exp(K, u),))
             (bv, db), (n, dn) = d(b), d(e)
-            p = isintnum(e) && abs(numval(e)) < 10^4 ? bv^Int(numval(e)) : bv^n
-            dp = iszero(db) ? o : n * p / bv * db
+            k = isintnum(e) && abs(numval(e)) < 10^4 ? Int(numval(e)) : nothing
+            p = k === nothing ? bv^n : bv^k
+            # k bv^(k - 1), not n p / bv: a factor whose value is 0, as EllipticE - EllipticF
+            # (both ARBITRARY), would give 0/0
+            dp = iszero(db) ? o : k === nothing ? n * p / bv * db : iszero(k) ? o : k * bv^(k - 1) * db
             iszero(dn) || (dp += p * log(bv) * dn)
             v, dv = v * p, dv * p + v * dp
         end

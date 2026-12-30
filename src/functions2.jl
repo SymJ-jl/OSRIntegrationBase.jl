@@ -5,8 +5,25 @@
 
 @osrfunc ILeQ(K, u, n) = isintnum(u) && numval(u) <= numval(n)
 @osrfunc IGeQ(K, u, n) = isintnum(u) && numval(u) >= numval(n)
-@osrfunc AtomQ(K, u) = !(u isa AbstractVector) && !(issum(u) || isprod(u) || ispow(u) || isfn(u))
+@osrfunc AtomQ(K, u) = u isa Bool || !(u isa AbstractVector) && !(issum(u) || isprod(u) || ispow(u) || isfn(u))
 @osrfunc SumQ(K, u) = issum(u)
+# SumBaseQ[u]: u is a sum, or a sum to an odd power (as SymJOSR's)
+function sumbaseq(K, u)
+    issum(u) && return true
+    ispow(u) || return false
+    b, e = base_exp(K, u)
+    isintnum(e) && isodd(numval(e)) && sumbaseq(K, b)
+end
+@osrfunc SumBaseQ(K, u) = sumbaseq(K, u)
+# SplitProduct[f, u]: {v, u/v} for the first factor v of u with f[v], else False; {u, 1} when
+# u is no product and f[u]. 1.1.3.1 #53 and 1.1.3.2 #89 (1/(a + b x^4) and x^2/(a + b x^4) with
+# a/b positive) want no sum among the factors of a and b: AtomQ[SplitProduct[SumBaseQ, a]].
+@osrfunc function SplitProduct(K, f, u)
+    fs = factors(K, u)
+    i = findfirst(v -> apply_head(K, f, Any[v]) === true, fs)
+    i === nothing && return false
+    Any[fs[i], length(fs) == 1 ? one_(K) : mul(K, fs[[1:i-1; i+1:end]])]
+end
 
 function posq(K, u)
     if isempty(leaves!(Set{Symbol}(), K, u))
