@@ -160,7 +160,7 @@ end
 @osrfunc Cancel(K, u) = cancel(K, u)
 @osrfunc Simplify(K, u) = simplify(K, u)
 @osrfunc Expand(K, u, x...) = expand(K, u)
-@osrfunc ExpandToSum(K, us...) = simp(K, length(us) == 3 ? mul(K, [us[1], us[2]]) : us[1], us[end])
+@osrfunc ExpandToSum(K, us...) = expand_to_sum(K, length(us) == 3 ? mul(K, [us[1], us[2]]) : us[1], us[end])
 # (ExpandIntegrand[u, v, x]: v expanded and each term times u)
 @osrfunc ExpandIntegrand(K, u, x, y = nothing) = y === nothing ? expand_integrand(K, u, x) :
     add(K, [mul(K, [u, t]) for t in terms(K, expand_integrand(K, x, y))])
