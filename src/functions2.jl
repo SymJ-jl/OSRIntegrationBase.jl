@@ -134,8 +134,10 @@ intpart(K, u) = isexactnum(u) ? number(K, trunc(BigInt, numval(u))) :
 function rt(K, u, n)
     u = simplify(K, u)
     r = number(K, 1 // n)
-    isprod(u) || return pow(K, u, r)
-    c = coef(u)
+    # (a number is a product without factors: Rt[-1, 3] is -1, as 1.1.3.1 #12 needs for
+    # 1/(1 - x^3), and not (-1)^(1/3))
+    isnum(u) || isprod(u) || return pow(K, u, r)
+    c = isnum(u) ? numval(u) : coef(u)
     out, rest = Any[], Any[]
     if c isa Real
         s = c < 0 && isodd(n) ? -1 : 1
@@ -144,7 +146,7 @@ function rt(K, u, n)
     else
         push!(rest, number(K, c))
     end
-    for (b, e) in factorpairs(u)
+    for (b, e) in (isnum(u) ? () : factorpairs(u))
         isnum(b) && real(numval(b)) > 0 && imag(numval(b)) == 0 ?
             push!(out, pow(K, b, mul(K, [e, r]))) : push!(rest, pow(K, b, e))
     end
