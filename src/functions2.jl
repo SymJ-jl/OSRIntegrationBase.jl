@@ -125,16 +125,31 @@ intpart(K, u) = isexactnum(u) ? number(K, trunc(BigInt, numval(u))) :
 @osrfunc FractionalPart(K, u) = sub(K, u, intpart(K, u))
 @osrfunc FracPart(K, u) = sub(K, u, intpart(K, u))
 
-# Rt[u, n]: an nth root of u, factor by factor: (b c - a d)/b has (b c - a d)^(1/n) b^(-1/n),
-# without the root of a product. The rules need q^n = u, and the same root for the same u in
-# another form (1.1.1.3 #39), so u is simplified first.
+# Rt[u, n]: an nth root of u. As RUBI's, the factors known to be positive (a positive number,
+# a power of one) come out one by one, and so does the sign for an odd n; the rest stays under
+# one root: Rt[-a/c, 2] is Sqrt[-a/c], not I Sqrt[a]/Sqrt[c], which holds only for c > 0 and
+# puts I in what the rules build from it (1.1.3.1 #56, then #53, #54 and 1.1.2.1 #14). The
+# rules need q^n = u, and the same root for the same u in another form (1.1.1.3 #39), so u is
+# simplified first.
 function rt(K, u, n)
     u = simplify(K, u)
-    isprod(u) || return pow(K, u, number(K, 1 // n))
+    r = number(K, 1 // n)
+    isprod(u) || return pow(K, u, r)
     c = coef(u)
-    s = c isa Real && c < 0 && isodd(n) ? -1 : 1
-    mul(K, vcat([number(K, s), pow(K, number(K, s * c), number(K, 1 // n))],
-        [pow(K, b, mul(K, [e, number(K, 1 // n)])) for (b, e) in factorpairs(u)]))
+    out, rest = Any[], Any[]
+    if c isa Real
+        s = c < 0 && isodd(n) ? -1 : 1
+        push!(out, number(K, s), pow(K, number(K, abs(c)), r))
+        c < 0 && iseven(n) && push!(rest, number(K, -1))
+    else
+        push!(rest, number(K, c))
+    end
+    for (b, e) in factorpairs(u)
+        isnum(b) && real(numval(b)) > 0 && imag(numval(b)) == 0 ?
+            push!(out, pow(K, b, mul(K, [e, r]))) : push!(rest, pow(K, b, e))
+    end
+    isempty(rest) || push!(out, pow(K, mul(K, rest), r))
+    mul(K, out)
 end
 @osrfunc Rt(K, u, n) = rt(K, u, Int(_number(n, "Rt")))
 
