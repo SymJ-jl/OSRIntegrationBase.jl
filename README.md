@@ -6,7 +6,7 @@
 integrate(1/x, x)   # log(x)
 ```
 
-Parameters are assumed to take generic values, consequently this interval does not get answered with cases
+Parameters are assumed to take generic values, consequently this integral does not get answered with cases
 
 ```
 integrate(1/x^a, x) # x^(-a+1)/(-a + 1)
@@ -23,7 +23,7 @@ There are currently two:
 
 This package contains what the two have in common: reading the rules, evaluating their guards and results, the search over them (with cycles, integrals that cancel and a time limit), a numeric check of an answer, and a first set of RUBI's utilities.
 
-This package does nothing alone. A symbolic package supplies a Kernel: its expressions, its matcher, its algebra. src/kernel.jl states the interface.
+This package does nothing alone. A symbolic package supplies a `Kernel`: its expressions, its matcher, its algebra. `src/kernel.jl` states the interface.
 
 ## Who does the algebra
 
