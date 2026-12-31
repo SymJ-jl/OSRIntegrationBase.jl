@@ -168,12 +168,28 @@ end
 # ---- polynomials
 
 function polyq(K, u, x, n = nothing)
-    ispow(x) && throw(OSRError("PolyQ in a power"))
+    ispow(x) && return polyq_power(K, u, x, n)
     cs = polycoeffs(K, u, x)
     (cs === nothing || any(c -> has(c, x), cs)) && return false
     n === nothing || length(cs) - 1 == numval(n)
 end
 FUNCS["PolyQ"] = FUNCS["PolynomialQ"] = polyq
+# PolyQ[u, x^v]: u is a polynomial in x^v, each term c x^k with k/v a nonnegative integer (of
+# degree n in x^v, if given); 1.1.3.8 #14 and 26 other rules of the P(x) files ask it
+function polyq_power(K, u, xv, n = nothing)
+    x, v = base_exp(K, xv)
+    has(v, x) && return false
+    # (u as it stands, not expanded: the rules ask it of every Pq they bind, (a x^3 + b x^40)^12
+    # among them, and expanding those cost more than the rest of section 1.1)
+    ms = monomials(K, u, x)
+    ms === nothing && return false
+    ds = map(ms) do (k, c)
+        d = simplify(K, mul(K, [k, inv_(K, v)]))
+        isintnum(d) && numval(d) >= 0 && !has(c, x) ? numval(d) : nothing
+    end
+    any(isnothing, ds) && return false
+    n === nothing || maximum(ds) == numval(n)
+end
 FUNCS["Coeff"] = coefficient
 @osrfunc PolynomialQuotient(K, u, v, x) = divrem(K, u, v, x)[1]
 @osrfunc PolynomialRemainder(K, u, v, x) = divrem(K, u, v, x)[2]
