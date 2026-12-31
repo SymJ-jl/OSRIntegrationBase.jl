@@ -110,6 +110,24 @@ function simplify(K, u)
     end
     u
 end
+# SimplifyIntegrand[u, x]: RUBI's is Mathematica's Simplify (then a normal form); here the
+# smallest of u, u in lowest terms and u simplified, as 1.1.3.2 #111 needs after it puts
+# x - c for x: x (a + b (c + d x)^4)^(-1/2) is (x - c) (a + b x^4)^(-1/2) over d^2
+function simplify_integrand(K, u, x)
+    best, n = u, leafcount(K, u)
+    for f in (cancel, simplify)
+        v = try
+            f(K, u)
+        catch err
+            err isa OSRError || rethrow()
+            continue
+        end
+        m = leafcount(K, v)
+        m < n && ((best, n) = (v, m))
+    end
+    best
+end
+@osrfunc SimplifyIntegrand(K, u, x) = simplify_integrand(K, u, x)
 _hasdenominator(K, u) = issum(u) ? any(t -> _hasdenominator(K, t), terms(K, u)) :
     isprod(u) ? any(((b, e),) -> isintnum(e) && (numval(e) < 0 || _hasdenominator(K, b)), factorpairs(u)) :
     ispow(u) && ((b, e) = base_exp(K, u); isintnum(e) && (numval(e) < 0 || _hasdenominator(K, b)))
