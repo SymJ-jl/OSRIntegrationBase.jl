@@ -213,7 +213,7 @@ function linear_powers(K, u, x)
         if length(cs) == 2
             push!(natural ? ps : ls, (cs[1], cs[2], e))
         elseif natural
-            for _ in 1:Int(numval(e)); P = _polymul(K, P, cs); end
+            for _ in 1:Int(numval(e)); P = [expand(K, q) for q in _polymul(K, P, cs)]; end
         else
             return nothing
         end
@@ -255,7 +255,9 @@ function expand_linear(K, u, x)
         l = _linear(K, a, b, x)
         return [mul(K, [c, q, pow(K, l, add(K, [k, number(K, i - 1)]))]) for (i, q) in enumerate(qs) if !isazero(K, q)]
     end
-    for (a, b, k) in ps, _ in 1:Int(numval(k)); P = _polymul(K, P, [a, b]); end
+    # (each product's coefficients expanded: unexpanded, they nest with each factor, and
+    # simplifying (A + B x)(a + b x)^10 (d + e x)^11's took minutes, 1.1.1.3 #1065)
+    for (a, b, k) in ps, _ in 1:Int(numval(k)); P = [expand(K, q) for q in _polymul(K, P, [a, b])]; end
     if isempty(ls)
         length(P) == 1 && return nothing
         return [mul(K, [c, simplify(K, q), pow(K, x, number(K, i - 1))]) for (i, q) in enumerate(P) if !isazero(K, q)]
