@@ -91,10 +91,42 @@ function leafcount(K, u)
     end
     isfn(u) ? 1 + sum(a -> leafcount(K, a), fnargs(u); init = 0) : 1
 end
+# The size of u written out as a tree, as leafcount counts it but for each distinct
+# subexpression once: an expression whose parts are shared, (r + s)^2 + (r + s) with r and s
+# large, is not walked whole. Past cap, cap + 1.
+function treesize(K, u, cap::Int = typemax(Int) - 1, memo = IdDict{Any,Int}())
+    n = get(memo, u, nothing)
+    n === nothing || return n
+    add(m) = (n = min(n + m, cap + 1))
+    n = 0
+    if isnum(u)
+        n = isintnum(u) ? 1 : 3
+    elseif issum(u)
+        n = 1
+        for t in terms(K, u)
+            add(treesize(K, t, cap, memo)) > cap && break
+        end
+    elseif isprod(u) || ispow(u)
+        n = isprod(u) ? 1 + (isone(coef(u)) ? 0 : 1) : 0
+        for (b, e) in (isprod(u) ? factorpairs(u) : (base_exp(K, u),))
+            add(isonenum(e) ? treesize(K, b, cap, memo) : 1 + treesize(K, b, cap, memo) + treesize(K, e, cap, memo)) > cap && break
+        end
+    elseif isfn(u)
+        n = 1
+        for a in fnargs(u)
+            add(treesize(K, a, cap, memo)) > cap && break
+        end
+    else
+        n = 1
+    end
+    memo[u] = n
+end
+
 # Simplify, of the exponents and coefficients in the rules: the smallest of u, u expanded and
 # u in lowest terms
 function simplify(K, u)
     (isnum(u) || isleaf(u)) && return u
+    check_deadline()
     isazero(K, u) && return zero_(K)
     n = leafcount(K, u)
     try
@@ -105,6 +137,7 @@ function simplify(K, u)
         err isa OSRError || rethrow()              # too large
     end
     if _hasdenominator(K, u)
+        check_deadline()
         v = cancel(K, u)
         leafcount(K, v) < n && (u = v)
     end
@@ -116,6 +149,7 @@ end
 function simplify_integrand(K, u, x)
     best, n = u, leafcount(K, u)
     for f in (cancel, simplify)
+        check_deadline()
         v = try
             f(K, u)
         catch err

@@ -143,6 +143,19 @@ State(R::RuleSet, deadline) = State(R, Rule[], deadline, Any[], Dict{Any,Any}(),
 _check_deadline(st) = time() > st.deadline && throw(TimedOut())
 const MAXDEPTH = 200
 
+# The integration under way, for the functions that have no State: they call check_deadline()
+# before a computation that can take long (simplify, cancel), as the search does between rules.
+const CURRENT = Base.ScopedValues.ScopedValue{Any}(nothing)
+"throw TimedOut if the integration under way is past its deadline (a kernel can call it too)"
+check_deadline() = (st = CURRENT[]; st === nothing || _check_deadline(st); nothing)
+
+# An integrand larger than this, written out as a tree, is not integrated. RUBI's never are;
+# one this large is made by rules that went astray, and each step on it can take longer than the
+# time limit allows between checks: in 1.3.1 #20, 1/(a c e + ... + b d f x^3)^3, the cube roots
+# of 1.3.1 #4 made an integrand of 1,861,714 nodes in 2,440 distinct parts, which took
+# SymbolicUtilsOSR 35 to 60 s to prepare for matching.
+const MAX_INTEGRAND = Ref(100_000)
+
 # What an integrand and its constant multiples of the same form have in common: the degrees and
 # exponents of its factors, and the ratios of its values at three points. With three like it on
 # the stack that are no larger, it is a cycle: 1.4.1 #2 and 1.1.1.7 #11 take (a + b x) (A + B x)
@@ -178,6 +191,7 @@ function int(st::State, u, depth)
     _check_deadline(st)
     st.cycled = false
     depth > MAXDEPTH && return nothing
+    treesize(K, u, MAX_INTEGRAND[]) > MAX_INTEGRAND[] && return nothing
     has(u, x) || return mul(K, [u, x])
     if isprod(u)                               # Int[c u] = c Int[u], as RUBI's rules expect
         c = free_factors(K, u, x)
@@ -311,8 +325,10 @@ function integrate(f, x, R::RuleSet; timeout::Real = Inf, trace::Bool = false)
     st = State(R, deadline(K, timeout))
     status = :integrated
     v = try
-        with_state(K, st) do
-            time_limited(() -> int(st, subst(K, expr(K, f), x, intvar(K)), 0), K, max(0.0, st.deadline - time()))
+        Base.ScopedValues.@with CURRENT => st begin
+            with_state(K, st) do
+                time_limited(() -> int(st, subst(K, expr(K, f), x, intvar(K)), 0), K, max(0.0, st.deadline - time()))
+            end
         end
     catch err
         timed_out(K, err) || rethrow()
