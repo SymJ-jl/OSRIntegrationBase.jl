@@ -1,13 +1,29 @@
 # OSRIntegrationBase
 
-What the packages that integrate with RUBI's rules, in OpenSymbolicRules' form, have in common:
-reading the rules, evaluating their guards and results, the search over them (with cycles,
-integrals that cancel and a time limit), a numeric check of an answer, and a first set of RUBI's
-utilities.
+[Rubi](https://rulebasedintegration.org/) is a large collection of integration rules compiled by Albert Rich. These rules number over 7000. They allow the computation of antiderivatives for a large class of mathematical expressions. Rubi's rules assume the integration variable is complex, so this answer is not `log(abs(x))`:
 
-It does nothing alone. A symbolic package supplies a `Kernel`: its expressions, its matcher, its
-algebra. `src/kernel.jl` states the interface. SymJOSR (SymJ) and SymbolicUtilsOSR (SymbolicUtils) are
-its two users, and their tests are its tests.
+```
+integrate(1/x, x)   # log(x)
+```
+
+Parameters are assumed to take generic values, consequently this interval does not get answered with cases
+
+```
+integrate(1/x^a, x) # x^(-a+1)/(-a + 1)
+```
+
+("Generic values" means expressions involving just the parameters are assumed to be non-zero.)
+
+The [OpenSymbolicRules](https://github.com/OpenSymbolicRules) project provides these rules in JSON format. ("The OSR specification defines a universal, language-agnostic JSON format for representing symbolic mathematics rewriting rules.") These rules are consumed by [OSRIntegrationBase](https://github.com/SymJ-jl/OSRIntegrationBase.jl), a base package that is used by a symbolic-system specific backend.
+
+There are currently two:
+
+* [SymJOSR](https://github.com/SymJ-jl/SymJOSR.jl) for SymJ, and
+* [SymbolicUtilsOSR](https://github.com/SymJ-jl/SymbolicUtilsOSR.jl) targeting the SymbolicUtils system
+
+This package contains what the two have in common: reading the rules, evaluating their guards and results, the search over them (with cycles, integrals that cancel and a time limit), a numeric check of an answer, and a first set of RUBI's utilities.
+
+This package does nothing alone. A symbolic package supplies a Kernel: its expressions, its matcher, its algebra. src/kernel.jl states the interface.
 
 ## Who does the algebra
 
