@@ -85,6 +85,11 @@ nonfree_factors(K, u, x) = mul(K, [f for f in factors(K, u) if !isfree(f, x)])
 # Rule[a, b], a -> b, and ReplaceAll[u, rules], u /. rules: substitution, as 1.3.4 and others
 # use it to shift x (Px /. x -> x - S). With a list the rules apply at once, as in Mathematica:
 # each a goes to a symbol of its own first.
+# InverseFunctionQ[u]: u is a log, an inverse trig or hyperbolic function (RUBI's polylogs
+# too, which are not functions here)
+const INVERSE_FUNCTIONS = (:log, :asin, :acos, :atan, :acot, :asec, :acsc, :asinh, :acosh,
+                           :atanh, :acoth, :asech, :acsch)
+@osrfunc InverseFunctionQ(K, u) = isfn(u) && fnname(u) in INVERSE_FUNCTIONS
 @osrfunc Rule(K, a, b) = a => b
 @osrfunc function ReplaceAll(K, u, rules)
     rules isa Pair && return subst(K, u, rules.first, rules.second)
