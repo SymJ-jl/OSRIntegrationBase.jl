@@ -186,7 +186,7 @@ function powercoeffs(K, u, xv)
     x, v = base_exp(K, xv)
     has(v, x) && return nothing
     ms = monomials(K, u, x)
-    ms === nothing && return nothing
+    ms === nothing && return _product_powercoeffs(K, u, xv)
     cs = Any[]
     for (k, c) in ms
         d = simplify(K, mul(K, [k, inv_(K, v)]))
@@ -198,6 +198,28 @@ function powercoeffs(K, u, xv)
         cs[i] = add(K, [cs[i], c])
     end
     isempty(cs) ? Any[zero_(K)] : cs
+end
+# a product or natural power of polynomials in x^v, as one: (a e + c d x^2)(d + e x^2) in x^2
+# (1.4.3 #62), its factors' coefficients multiplied, up to degree 64
+function _product_powercoeffs(K, u, xv)
+    ps = if isprod(u)
+        [(f, 1) for f in factors(K, u)]
+    elseif ispow(u) && (be = base_exp(K, u); isintnum(be[2]) && numval(be[2]) > 0)
+        [(be[1], Int(numval(be[2])))]
+    else
+        return nothing
+    end
+    cs = Any[one_(K)]
+    for (f, k) in ps
+        f === u && return nothing
+        g = powercoeffs(K, f, xv)
+        g === nothing && return nothing
+        length(cs) - 1 + k * (length(g) - 1) > 64 && return nothing
+        for _ in 1:k
+            cs = [expand(K, q) for q in _polymul(K, cs, g)]
+        end
+    end
+    cs
 end
 # PolyQ[u, x^v] (of degree n in x^v, if given): 1.1.3.8 #14 and 26 other rules of the P(x) files
 function polyq_power(K, u, xv, n = nothing)
