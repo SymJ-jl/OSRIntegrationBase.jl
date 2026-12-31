@@ -63,6 +63,13 @@ function coefficient(K, u, x, n = one_(K))
     0 <= k < length(cs) ? cs[k+1] : zero_(K)
 end
 FUNCS["Coefficient"] = coefficient
+# LinearPairQ[u, v, x]: u and v linear in x and proportional, u not c x (1.1.3.2 #86 and the
+# like substitute v for x in u^m F[v])
+@osrfunc function LinearPairQ(K, u, v, x)
+    linearq(K, u, x) && linearq(K, v, x) || return false
+    u0, u1, v0, v1 = coefficient(K, u, x, zero_(K)), coefficient(K, u, x), coefficient(K, v, x, zero_(K)), coefficient(K, v, x)
+    !isazero(K, u0) && isazero(K, sub(K, mul(K, [u0, v1]), mul(K, [u1, v0])))
+end
 
 # ---- parts, substitution
 
