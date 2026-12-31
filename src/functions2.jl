@@ -318,15 +318,48 @@ end
 @osrfunc OddQ(K, u) = isintnum(u) && isodd(numval(u))
 @osrfunc EvenQ(K, u) = isintnum(u) && iseven(numval(u))
 
-# (c x)^m (a + b x^n)^p is integrable without hypergeometric functions (1.1.3.2's form)
+# Integrable without hypergeometric (Appell) functions, after SymJOSR's (structure.jl):
+#    7 arguments, a, b, c, n, m, p, x:          (c x)^m (a + b x^n)^p (1.1.3.2)
+#    8 arguments, a, b, c, d, n, p, q, x:       (a + b x^n)^p (c + d x^n)^q (1.1.2.3, 1.1.3.3)
+#   10 arguments, a, b, c, d, e, m, n, p, q, x: (e x)^m (a + b x^n)^p (c + d x^n)^q (1.1.2.4, 1.1.3.4)
+# An exponent that is no exact number is `missing` below, and no test on it holds.
+_rq(u) = isexactnum(u) ? Rational{BigInt}(numval(u)) : missing
+_IQ(ks...) = all(k -> !ismissing(k) && isinteger(k), ks)
+_IGt0(k) = _IQ(k) && k > 0
 @osrfunc function IntBinomialQ(K, as...)
-    length(as) == 7 || throw(OSRError("IntBinomialQ: this form"))
-    n, m, p = as[4:6]
-    isintnum(p) && numval(p) > 0 && return true
-    isexactnum(n) && isexactnum(m) && isexactnum(p) || return false
-    n, m, p = numval(n), numval(m), numval(p)
-    _ints(n, 2p) || isinteger((m + 1) // n + p) || ((n == 2 || n == 4) && _ints(2m, 4p)) ||
-        (n == 2 && isinteger(6p) && (isinteger(m) || isinteger(m - p)))
+    if length(as) == 7
+        n, m, p = as[4:6]
+        isintnum(p) && numval(p) > 0 && return true
+        isexactnum(n) && isexactnum(m) && isexactnum(p) || return false
+        n, m, p = numval(n), numval(m), numval(p)
+        return _ints(n, 2p) || isinteger((m + 1) // n + p) || ((n == 2 || n == 4) && _ints(2m, 4p)) ||
+            (n == 2 && isinteger(6p) && (isinteger(m) || isinteger(m - p)))
+    end
+    length(as) in (8, 10) || throw(OSRError("IntBinomialQ with $(length(as)) arguments"))
+    a, b, c, d = as[1:4]
+    # i (b c)^2 + j (b c)(a d) + k (a d)^2 is 0 (i = 0: j b c + k a d)
+    bc, ad = mul(K, [b, c]), mul(K, [a, d])
+    Z(j, k) = isazero(K, add(K, [mul(K, [number(K, j), bc]), mul(K, [number(K, k), ad])]))
+    Z(i, j, k) = isazero(K, add(K, [mul(K, [number(K, i), bc, bc]), mul(K, [number(K, j), bc, ad]), mul(K, [number(K, k), ad, ad])]))
+    if length(as) == 8
+        n, p, q = map(_rq, as[5:7])
+        return _IQ(p, q) || _IGt0(p) || _IGt0(q) ||
+            (isequal(n, 2) || isequal(n, 4)) && (_IQ(p, 4q) || _IQ(4p, q)) ||
+            isequal(n, 2) && (_IQ(2p, 2q) || _IQ(3p, q) && Z(1, 3) || _IQ(p, 3q) && Z(3, 1)) ||
+            isequal(n, 3) && (_IQ(p + 1 // 3, q) || _IQ(q + 1 // 3, p)) ||
+            isequal(n, 3) && (_IQ(p + 2 // 3, q) || _IQ(q + 2 // 3, p)) && Z(1, 1)
+    end
+    m, n, p, q = map(_rq, as[6:9])
+    _IQ(p, q) || _IGt0(p) || _IGt0(q) ||
+        isequal(n, 2) && (_IQ(m, 2p, 2q) || _IQ(2m, p, 2q) || _IQ(2m, 2p, q)) ||
+        isequal(n, 4) && (_IQ(m, p, 2q) || _IQ(m, 2p, q)) ||
+        isequal(n, 2) && _IQ(m / 2, p + 1 // 3, q) && (Z(1, 3) || Z(1, -9)) ||
+        isequal(n, 2) && _IQ(m / 2, q + 1 // 3, p) && (Z(3, 1) || Z(-9, 1)) ||
+        isequal(n, 3) && _IQ((m - 1) / 3, q, p - 1 // 2) && (Z(1, -4) || Z(1, 8) || Z(1, -20, -8)) ||
+        isequal(n, 3) && _IQ((m - 1) / 3, p, q - 1 // 2) && (Z(4, -1) || Z(8, 1) || Z(8, 20, -1)) ||
+        isequal(n, 3) && (_IQ(m, q, 3p) || _IQ(m, p, 3q)) && Z(1, 1) ||
+        isequal(n, 3) && (_IQ((m + 2) / 3, p + 2 // 3, q) || _IQ((m + 2) / 3, q + 2 // 3, p)) ||
+        isequal(n, 3) && (_IQ(m / 3, p + 1 // 3, q) || _IQ(m / 3, q + 1 // 3, p))
 end
 
 # ---- how simple a square root is (the elliptic integrals choose a form by it)
