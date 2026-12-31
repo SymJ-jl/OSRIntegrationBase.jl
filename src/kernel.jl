@@ -68,7 +68,10 @@
 #     tidy(K, v)                    the answer, as it is shown
 #     time_limited(f, K, seconds), timed_out(K, err)
 #                                   the package's own computations under the time limit
-#     deadline(K, timeout)          time() at which an integration started now stops
+#     deadline(K, timeout)          time() at which an integration started now stops. The
+#                                   search checks it between steps, and simplify and cancel
+#                                   before they start; a kernel's own long computations can
+#                                   call check_deadline() (driver.jl) too
 #     with_state(f, K, st)          f() with the integration's State where the package's own
 #                                   functions can find it
 #     surely_has(K, u, x)           functions2.jl
