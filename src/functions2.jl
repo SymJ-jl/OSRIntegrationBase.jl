@@ -176,26 +176,38 @@ end
 FUNCS["PolyQ"] = FUNCS["PolynomialQ"] = polyq
 # PolyQ[u, x^v]: u is a polynomial in x^v, each term c x^k with k/v a nonnegative integer (of
 # degree n in x^v, if given); 1.1.3.8 #14 and 26 other rules of the P(x) files ask it
-function polyq_power(K, u, xv, n = nothing)
+# u's coefficients by degree in x^v, [c0, c1, ...] (each c free of x), or nothing when u is no
+# polynomial in x^v: each term c x^k with k/v a nonnegative integer. u is taken as it stands,
+# not expanded: the rules ask PolyQ[Pq, x^n] of every Pq they bind, (a x^3 + b x^40)^12 among
+# them, and expanding those cost more than the rest of section 1.1.
+function powercoeffs(K, u, xv)
     x, v = base_exp(K, xv)
-    has(v, x) && return false
-    # (u as it stands, not expanded: the rules ask it of every Pq they bind, (a x^3 + b x^40)^12
-    # among them, and expanding those cost more than the rest of section 1.1)
+    has(v, x) && return nothing
     ms = monomials(K, u, x)
-    ms === nothing && return false
-    ds = map(ms) do (k, c)
+    ms === nothing && return nothing
+    cs = Any[]
+    for (k, c) in ms
         d = simplify(K, mul(K, [k, inv_(K, v)]))
-        isintnum(d) && numval(d) >= 0 && !has(c, x) ? numval(d) : nothing
+        (isintnum(d) && numval(d) >= 0 && !has(c, x)) || return nothing
+        i = Int(numval(d)) + 1
+        while length(cs) < i
+            push!(cs, zero_(K))
+        end
+        cs[i] = add(K, [cs[i], c])
     end
-    any(isnothing, ds) && return false
-    n === nothing || maximum(ds) == numval(n)
+    isempty(cs) ? Any[zero_(K)] : cs
+end
+# PolyQ[u, x^v] (of degree n in x^v, if given): 1.1.3.8 #14 and 26 other rules of the P(x) files
+function polyq_power(K, u, xv, n = nothing)
+    cs = powercoeffs(K, u, xv)
+    cs !== nothing && (n === nothing || length(cs) - 1 == numval(n))
 end
 FUNCS["Coeff"] = coefficient
 @osrfunc PolynomialQuotient(K, u, v, x) = divrem(K, u, v, x)[1]
 @osrfunc PolynomialRemainder(K, u, v, x) = divrem(K, u, v, x)[2]
 @osrfunc D(K, u, x) = derivative(K, u, x)
 @osrfunc QuadraticQ(K, u, x) = _all(v -> polyq(K, v, x, number(K, 2)), u)
-@osrfunc Expon(K, u, x) = polyq(K, u, x) ? number(K, length(polycoeffs(K, u, x)) - 1) : throw(OSRError("Expon"))
+@osrfunc Expon(K, u, x) = polyq(K, u, x) ? number(K, length(ispow(x) ? powercoeffs(K, u, x) : polycoeffs(K, u, x)) - 1) : throw(OSRError("Expon"))
 
 # u written as a + b x, a and b x once each (LinearMatchQ)
 function linearmatchq(K, u, x)
