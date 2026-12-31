@@ -362,6 +362,14 @@ end
 
 "RUBI's ExpandIntegrand[u, x], for what `expand_linear` and expansion do; otherwise an error"
 function expand_integrand(K, u, x)
+    # (a sum with a square root in a denominator: sqrtdenominators.jl)
+    v = expand_root_denominator(K, u, x)
+    v === nothing || return v
+    v = rationalize_sqrt_denominator(K, u, x)
+    if v !== nothing
+        w = try expand_integrand(K, v, x) catch err; err isa OSRError || rethrow(); v end
+        return w
+    end
     ts = expand_linear(K, u, x)
     ts === nothing || length(ts) < 2 || return add(K, ts)
     v = expand(K, u)
