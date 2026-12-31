@@ -82,6 +82,21 @@ nonfree_factors(K, u, x) = mul(K, [f for f in factors(K, u) if !isfree(f, x)])
 # differs by a constant.)
 @osrfunc RemoveContent(K, u, x) = isprod(u) ? nonfree_factors(K, u, x) : u
 @osrfunc Subst(K, u, x, v) = subst(K, u, x, v)
+# Rule[a, b], a -> b, and ReplaceAll[u, rules], u /. rules: substitution, as 1.3.4 and others
+# use it to shift x (Px /. x -> x - S). With a list the rules apply at once, as in Mathematica:
+# each a goes to a symbol of its own first.
+@osrfunc Rule(K, a, b) = a => b
+@osrfunc function ReplaceAll(K, u, rules)
+    rules isa Pair && return subst(K, u, rules.first, rules.second)
+    ts = [symbol(K, Symbol("ReplaceAll#", i)) for i in eachindex(rules)]
+    for (t, r) in zip(ts, rules)
+        u = subst(K, u, r.first, t)
+    end
+    for (t, r) in zip(ts, rules)
+        u = subst(K, u, t, r.second)
+    end
+    u
+end
 
 SPECIAL["Int"] = function (as, c::Ctx)
     isequal(ev(as[2], c), intvar(c.K)) ||        # (== can build an equation)
