@@ -23,8 +23,22 @@ const HOST_RULES = Dict{String,Vector{Any}}(
     ],
 )
 
-"the rules of the rule file named f, rs, with its host rules"
+# Changes to rules the data has, by file name and id: a function of the rule, as read, to the
+# rule to load
+_rename_head(e, h, g) = e isa AbstractVector ?
+    Any[i == 1 && a == h ? g : _rename_head(a, h, g) for (i, a) in enumerate(e)] : e
+_renamed(h, g) = r -> merge(Dict{String,Any}(r), Dict{String,Any}("result" => _rename_head(r["result"], h, g)))
+const HOST_EDITS = Dict{Tuple{String,Int},Function}(
+    # 9.3 #58's ExpandIntegrand of N(x)/(a + b x^n) splits over the binomial's roots
+    # (ExpandOverRoots, polynomialin.jl)
+    ("9.3-Miscellaneous-integration-rules.json", 58) => _renamed("ExpandIntegrand", "ExpandOverRoots"),
+)
+
+"the rules of the rule file named f, rs, with its host rules and edits"
 function with_host_rules(f, rs)
+    if any(k -> k[1] == f, keys(HOST_EDITS))
+        rs = [haskey(HOST_EDITS, (f, r["id"])) ? HOST_EDITS[(f, r["id"])](r) : r for r in rs]
+    end
     extra = get(HOST_RULES, f, nothing)
     extra === nothing && return rs
     have = JSON.json(rs)
