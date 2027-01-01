@@ -38,6 +38,7 @@ the RUBI test sections with the base's version.
 | `hostrules.jl`: `HOST_RULES` (1.3.3 #1000), `with_host_rules`, `ExpandOverCubes` | `sums.jl` (`HOST_MISSING`, 1.3.3 #1000 only); `integration.jl` (its use in `load_rules`); `structure.jl` (`ExpandOverCubes`) | Keyed by file name, not path. The polynomials in t = r s are coefficient vectors, not expressions in a symbol. SymJOSR's `HOST_GUARDS` and its other host rules (2.3's `FunctionOfExponentialFunction`, ...) not ported | #28 |
 | `polynomialin.jl`: `PolynomialInQ`, `PolynomialInSubst`, `ExpandOverRoots`; `hostrules.jl`: `HOST_EDITS` (9.3 #58's `ExpandIntegrand` as `ExpandOverRoots`) | `powervariable.jl` (`PolynomialInQ`, `PolynomialInSubst`); `structure.jl` (`ExpandOverRoots`, `_over_roots_rule`) | SymJOSR renames the head in every rule whose result has `PolynomialInSubst`; here only 9.3 #58, by file and id. Not ported: `PowerVariableExpn` | #29 |
 | `powervariable.jl`: `NonsumQ`, `PowerVariableExpn`, `_pv_degree`, `_pv_subst`, `AlgebraicFunctionQ` | `utilities.jl` (`NonsumQ`); `powervariable.jl` (`PowerVariableExpn`); `structure.jl` (`AlgebraicFunctionQ`) | The same logic with the kernel interface; c is found as the base over x without cancel | #31 |
+| `simpler.jl`: `SimplerIntegrandQ`, `_cancel_common_factors`, `_rational_function_exponents` | `simpler.jl` | The same logic with the kernel interface | #34 |
 
 Also from SymJOSR, as hooks rather than code: `cycle_key` (#4), whose default in the base adds
 no test; SymJOSR supplies its own key.
