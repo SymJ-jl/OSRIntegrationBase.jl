@@ -420,9 +420,9 @@ function expand_integrand(K, u, x)
     issum(v) && return v
     # a rational function in partial fractions over its denominator's own factors, as RUBI's
     # Apart (1/((a + c x^4)^2 (d + e x)), 1.3.1 #405)
-    # (not over coefficients with radicals, as 1.3.3 #14's quadratics have: cancel on them ran past
-    # the time limit, 1.3.1 #151-#157)
-    v = rational_in_x(K, u, x) && !_has_radical(K, u) ? apart_given(K, u, x) : nothing
+    # (not with cancel over coefficients with radicals, as 1.3.3 #14's quadratics have: that ran
+    # past the time limit, 1.3.1 #151-#157; with roots of numbers, in the field they generate)
+    v = !rational_in_x(K, u, x) ? nothing : _has_radical(K, u) ? apart_radical(K, u, x) : apart_given(K, u, x)
     v === nothing ? throw(OSRError("ExpandIntegrand: not done")) : v
 end
 
