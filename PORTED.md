@@ -1,0 +1,39 @@
+# Code ported from SymJOSR
+
+OSRIntegrationBase began as the part of SymJOSR that doesn't depend on SymJ: the OSR evaluator
+(`osr.jl`), the driver, and many of RUBI's utility functions (`functions.jl`,
+`functions2.jl`, `structure.jl`). Since then, more has been ported so that other kernels
+(SymbolicUtilsOSR) can use it. This file lists those later ports, to help decide what can be
+trimmed from SymJOSR.
+
+## How SymJOSR picks a version
+
+SymJOSR's `head_function` (`src/kernel.jl`) looks a head up in its own `J.FUNCS` first, and
+uses the base's `OSR.FUNCS` only when it has none. So:
+
+- deleting an entry from `J.FUNCS` makes SymJOSR use the base's version of that head;
+- SymJOSR's `after_rules` steps call its own functions directly (`J._root_denominator_int`,
+  `J._mixed_root_int`), and could call the base's instead;
+- `derivative` is a kernel hook, which SymJOSR overrides with SymJ's `diff`; that stays.
+
+Before trimming an entry, check the "Differences" column below and rerun SymJOSR's suite and
+the RUBI test sections with the base's version.
+
+## Ports
+
+| Base (file: names) | From SymJOSR | Differences in the base | PR |
+|---|---|---|---|
+| `functions2.jl`: `SplitProduct`, `SumBaseQ` | `predicates.jl` | | #5 |
+| `functions2.jl`: `IntBinomialQ` with 8 and 10 arguments | `structure.jl` | | #6 |
+| `functions.jl`: `LinearPairQ` | `structure.jl` | | #8 |
+| `structure.jl`: `BinomialQ`, `BinomialMatchQ`, `BinomialDegree`, `QuadraticMatchQ`, `TrinomialQ`, `TrinomialMatchQ`, the generalized binomial and trinomial predicates; `ExpandToSum` of a non-polynomial | `structure.jl`, `utilities.jl` | The `*MatchQ` predicates are syntactic, on the kernel's form of `u` as a sum of monomials | #9 |
+| `normalize.jl`: `NormalizeIntegrand`, `SameQ`, `UnsameQ` | `normalize.jl` | | #12 |
+| `sqrtdenominators.jl`: `expand_root_denominator`, `rationalize_sqrt_denominator`, `_sqrt_binomial_inverse`, `_root_denominator`, `_double_root`, `transcendental_in_x`; `root_denominator_int` (for `after_rules`) | `utilities.jl` (`_expand_root_denominator`, `_rationalize_sqrt_denominator`, `_sqrt_binomial_inverse`, `_root_denominator`, `_double_root`, `_transcendental_in_x`); `integration.jl` (`_root_denominator_int`) | `root_denominator_int` handles only `c/b` with `c` free of x: SymJOSR's integration by parts of `f/b` (for `f` such as `asin(x)`) is left out | #20 |
+| `functions.jl`: `InverseFunctionQ` | `structure.jl` | Without polylogs, which aren't functions in the base | #20 |
+| `euler.jl`: `mixed_root_int` (for `after_rules`), `_mixed_root_parts`, `_conjugate_is_regular`, `_poly_roots`, `_euler_substitution`, `_euler_rational`, `_srq_subst`, `_sqrt_radicands!` | `euler.jl` (the same names, without `K`); `utilities.jl` (`_sqrt_radicands!`) | `N` isn't factored before its roots are found, so a repeated root isn't found and the Euler substitution is used instead. Not ported: `EulerIntegrandQ`, `FunctionOfSquareRootOfQuadratic` and their helpers | #21 |
+| `linear.jl`: `FunctionOfLinear`, `_function_of_linear`, `_function_of_linear_subst`, `_monomial_degree`, `_common_factor`; `FalseQ`, `Part` | `linear.jl`; `predicates.jl` (`FalseQ`); `utilities.jl` (`Part`) | `Part` also takes a negative index. Not ported: `PiecewiseLinearQ` | #22 |
+| `derivdivides.jl`: `DerivativeDivides`, `Divides`, `EasyDQ`, `_numerically_nonfree`, `_numerically_constant` | `utilities.jl`; `structure.jl` (`Divides`) | Added: when `cancel` and `simplify` can't show `u/y'` free of x, a quotient with no symbol but x is taken as the small rational its values equal, in 256 bits (`_rational_value`) | #24 |
+| `fractional.jl`: `SubstForFractionalPowerOfLinear`, `SubstForFractionalPowerQ`, `_fractional_power_of_linear`, `_subst_for_fractional_power`, `_map_parts` | `fractional.jl` (the same names, without `K`) | A `sqrt(b)` counts as `b^(1/2)`, since SymbolicUtils can keep it as a function. Not ported: `TryPureTanSubst` and the rest of SymJOSR's `fractional.jl` | #26 |
+
+Also from SymJOSR, as hooks rather than code: `cycle_key` (#4), whose default in the base adds
+no test; SymJOSR supplies its own key.
