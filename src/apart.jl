@@ -8,10 +8,10 @@
 
 _c(K, u) = cancel(K, u)
 _deg(K, p) = (p = _trim(K, copy(p)); length(p) == 1 && isazero(K, p[1]) ? -1 : length(p) - 1)
-_padd(K, p, q) = _trim(K, [_c(K, add(K, [get(p, i, zero_(K)), get(q, i, zero_(K))])) for i in 1:max(length(p), length(q))])
-_pneg(K, p) = [neg(K, c) for c in p]
+_polyadd(K, p, q) = _trim(K, [_c(K, add(K, [get(p, i, zero_(K)), get(q, i, zero_(K))])) for i in 1:max(length(p), length(q))])
+_polyneg(K, p) = [neg(K, c) for c in p]
 _pmul(K, p, q) = _trim(K, [_c(K, c) for c in _polymul(K, p, q)])
-_pscale(K, p, c) = _trim(K, [_c(K, mul(K, [a, c])) for a in p])
+_polyscale(K, p, c) = _trim(K, [_c(K, mul(K, [a, c])) for a in p])
 # quotient and remainder of p by q (q not zero)
 function _pdivrem(K, p, q)
     r, dq = copy(p), _deg(K, q)
@@ -37,10 +37,10 @@ function _pinvmod(K, p, q)
     while _deg(K, r1) >= 0
         quo, r = _pdivrem(K, r0, r1)
         r0, r1 = r1, r
-        s0, s1 = s1, _padd(K, s0, _pneg(K, _pmul(K, quo, s1)))
+        s0, s1 = s1, _polyadd(K, s0, _polyneg(K, _pmul(K, quo, s1)))
     end
     _deg(K, r0) == 0 || return nothing                     # gcd not a constant
-    _pdivrem(K, _pscale(K, s0, inv_(K, r0[1])), q)[2]
+    _pdivrem(K, _polyscale(K, s0, inv_(K, r0[1])), q)[2]
 end
 
 # ---- partial fractions over given factors
@@ -72,7 +72,7 @@ function _apart_given(K, N, c, fs)
         end
     end
     ic = inv_(K, c)
-    _pscale(K, Q, ic), [(f, j, _pscale(K, b, ic)) for (f, j, b) in parts]
+    _polyscale(K, Q, ic), [(f, j, _polyscale(K, b, ic)) for (f, j, b) in parts]
 end
 
 # u rational in x: a sum, product or power of polynomials in x, integer powers of those with x
