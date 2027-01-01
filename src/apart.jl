@@ -131,6 +131,18 @@ function apart_given(K, u, x; maxdeg = 16, maxsize = 400)
     _same_values(K, u, v, x) ? v : nothing
 end
 terms_of(K, u) = issum(u) ? terms(K, u) : Any[u]
+# u has a power with an exponent not an integer, or a function
+function _has_radical(K, u)
+    isnum(u) && return false
+    isfn(u) && return true
+    issum(u) && return any(t -> _has_radical(K, t), terms(K, u))
+    if isprod(u) || ispow(u)
+        return any(isprod(u) ? factorpairs(u) : (base_exp(K, u),)) do (b, e)
+            !isintnum(e) || _has_radical(K, b)
+        end
+    end
+    false
+end
 # u is a rational function of all its symbols: no functions, and no powers but integer ones,
 # except of numbers
 function _rational_coefficients(K, u)

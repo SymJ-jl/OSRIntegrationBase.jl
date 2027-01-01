@@ -417,7 +417,13 @@ function expand_integrand(K, u, x)
     ts = expand_linear(K, u, x)
     ts === nothing || length(ts) < 2 || return add(K, ts)
     v = expand(K, u)
-    issum(v) ? v : throw(OSRError("ExpandIntegrand: not done"))
+    issum(v) && return v
+    # a rational function in partial fractions over its denominator's own factors, as RUBI's
+    # Apart (1/((a + c x^4)^2 (d + e x)), 1.3.1 #405)
+    # (not over coefficients with radicals, as 1.3.3 #14's quadratics have: cancel on them ran past
+    # the time limit, 1.3.1 #151-#157)
+    v = rational_in_x(K, u, x) && !_has_radical(K, u) ? apart_given(K, u, x) : nothing
+    v === nothing ? throw(OSRError("ExpandIntegrand: not done")) : v
 end
 
 # ---- the form the patterns expect
