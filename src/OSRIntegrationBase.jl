@@ -7,7 +7,8 @@ use it (SymJOSR, SymbolicUtilsOSR) supply a kernel and its pattern matcher.
 """
 module OSRIntegrationBase
 
-import JSON
+import JSON, CodecZlib, Downloads, Scratch, Tar
+using Artifacts: @artifact_str
 
 include("kernel.jl")
 include("numeric.jl")
@@ -31,6 +32,7 @@ include("polynomialin.jl")
 include("powervariable.jl")
 include("patterns.jl")
 include("driver.jl")
+include("fetch.jl")
 include("partial.jl")
 
 end

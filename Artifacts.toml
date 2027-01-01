@@ -1,0 +1,6 @@
+[osr-rules-condensed]
+git-tree-sha1 = "363c365514ba7d76a0d189127317fad01071faea"
+
+    [[osr-rules-condensed.download]]
+    sha256 = "fa9b6c588fefe023ee3e2e480ee44a4ab33e9f027ddf1aa97d068c02fb88b04e"
+    url = "https://github.com/SymJ-jl/OSRIntegrationBase.jl/releases/download/rules-cdbe5b7/osr-rules-condensed-cdbe5b7.tar.gz"
