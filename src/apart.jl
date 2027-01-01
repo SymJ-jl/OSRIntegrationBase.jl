@@ -230,3 +230,57 @@ end
     v = try expand_integrand(K, u, x) catch err; err isa OSRError || rethrow(); u end
     issum(v) ? v : u
 end
+
+# u, rational in x, in partial fractions as apart_given, with each radical in its coefficients
+# (a root or a function of the symbols, free of x) a new symbol: the partial fractions are an
+# identity in that symbol, so also for its value. At most 3 radicals; nothing when it can't be
+# done. (1.3.2 #2's factors of a + b x + c x^2 + b x^3 + a x^4 have sqrt(8a^2 + b^2 - 4a c).)
+function apart_symbolic_radicals(K, u, x; maxrad = 3)
+    rads = Tuple{Any,Int}[]                      # (b, q): b^(1/q), or (f, 0): f
+    w = _rad_symbols(K, u, x, rads)
+    (w === nothing || isempty(rads) || length(rads) > maxrad) && return nothing
+    v = apart_given(K, w, x)
+    v === nothing && return nothing
+    for (i, (b, q)) in enumerate(rads)
+        v = subst(K, v, _rad_symbol(K, i), q == 0 ? b : pow(K, b, number(K, 1 // q)))
+    end
+    _same_values(K, u, v, x) ? v : nothing
+end
+_rad_symbol(K, i) = symbol(K, Symbol("𝓇", i))
+function _rad_index!(rads, key)
+    i = findfirst(r -> isequal(r, key), rads)
+    i === nothing ? (push!(rads, key); length(rads)) : i
+end
+# u with its radicals free of x as symbols (rads: what they stand for); nothing for a radical
+# with x in it
+function _rad_symbols(K, u, x, rads)
+    isnum(u) && return u
+    if isfn(u)
+        has(u, x) && return nothing
+        return _rad_symbol(K, _rad_index!(rads, (u, 0)))
+    end
+    s(w) = _rad_symbols(K, w, x, rads)
+    if issum(u)
+        ts = map(s, terms(K, u))
+        return any(isnothing, ts) ? nothing : add(K, ts)
+    end
+    if isprod(u) || ispow(u)
+        out = Any[isprod(u) ? number(K, coef(u)) : one_(K)]
+        for (b, e) in (isprod(u) ? factorpairs(u) : (base_exp(K, u),))
+            if isintnum(e)
+                c = s(b)
+                c === nothing && return nothing
+                push!(out, pow(K, c, e))
+            elseif isnum(e) && numval(e) isa Rational && !has(b, x)
+                isnum(b) && (push!(out, pow(K, b, e)); continue)    # (a root of a number: as is)
+                r = numval(e)
+                σ = _rad_symbol(K, _rad_index!(rads, (b, Int(denominator(r)))))
+                push!(out, pow(K, σ, number(K, numerator(r))))
+            else
+                return nothing
+            end
+        end
+        return mul(K, out)
+    end
+    u
+end
