@@ -39,6 +39,7 @@ the RUBI test sections with the base's version.
 | `polynomialin.jl`: `PolynomialInQ`, `PolynomialInSubst`, `ExpandOverRoots`; `hostrules.jl`: `HOST_EDITS` (9.3 #58's `ExpandIntegrand` as `ExpandOverRoots`) | `powervariable.jl` (`PolynomialInQ`, `PolynomialInSubst`); `structure.jl` (`ExpandOverRoots`, `_over_roots_rule`) | SymJOSR renames the head in every rule whose result has `PolynomialInSubst`; here only 9.3 #58, by file and id. Not ported: `PowerVariableExpn` | #29 |
 | `powervariable.jl`: `NonsumQ`, `PowerVariableExpn`, `_pv_degree`, `_pv_subst`, `AlgebraicFunctionQ` | `utilities.jl` (`NonsumQ`); `powervariable.jl` (`PowerVariableExpn`); `structure.jl` (`AlgebraicFunctionQ`) | The same logic with the kernel interface; c is found as the base over x without cancel | #31 |
 | `simpler.jl`: `SimplerIntegrandQ`, `_cancel_common_factors`, `_rational_function_exponents` | `simpler.jl` | The same logic with the kernel interface | #34 |
+| `substfor.jl`: `SubstFor`, `FunctionOfQ`, `FunctionOfExpnQ`, `_subst_for`, `_subst_for_aux`, `_function_of_expn` | `structure.jl` (`SubstFor`, `FunctionOfQ`, `FunctionOfExpnQ`) | Not for a trig or hyperbolic v: SubstFor throws and FunctionOfQ is false (SymJOSR's `trigsubst.jl` does those). The result is not factored (SymJOSR's `_factored`, for the trig case) | #35 |
 
 Also from SymJOSR, as hooks rather than code: `cycle_key` (#4), whose default in the base adds
 no test; SymJOSR supplies its own key.
