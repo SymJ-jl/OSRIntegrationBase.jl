@@ -319,6 +319,31 @@ An antiderivative of `f` in `x` by the rules `R`, or `nothing`. With `trace`, a 
 of it, the rules applied, in the order they were, and `status`: `:integrated`, `:unevaluated` or
 `:timeout`.
 """
+# The integrand with each sum or product free of x that expands to something smaller (a number
+# above all) as its expansion: RUBI's tests write 0 as 2 + 2a - 2(1 + a) (1.2.2.2 #994-#1035),
+# which a kernel that does not distribute keeps, and a rule then takes for a nonzero a or b and
+# divides by it.
+function collapse_constants(K, u, x)
+    isnum(u) || isleaf(u) && return u
+    if !has(u, x)
+        (issum(u) || isprod(u)) || return u
+        e = expand(K, u)
+        return leafcount(K, e) < leafcount(K, u) ? e : u
+    end
+    c(w) = collapse_constants(K, w, x)
+    if issum(u)                                  # (its terms free of x together)
+        ts = terms(K, u)
+        free = filter(t -> !has(t, x), ts)
+        rest = Any[c(t) for t in ts if has(t, x)]
+        length(free) >= 2 && (free = Any[c(add(K, free))])
+        return add(K, vcat(free, rest))
+    end
+    isprod(u) && return mul(K, vcat([number(K, coef(u))], [pow(K, c(b), c(e)) for (b, e) in factorpairs(u)]))
+    ispow(u) && return ((b, e) = base_exp(K, u); pow(K, c(b), c(e)))
+    isfn(u) && return fncall(K, fnname(u), map(c, fnargs(u)))
+    u
+end
+
 function integrate(f, x, R::RuleSet; timeout::Real = Inf, trace::Bool = false)
     K = R.K
     st = State(R, deadline(K, timeout))
@@ -326,7 +351,7 @@ function integrate(f, x, R::RuleSet; timeout::Real = Inf, trace::Bool = false)
     v = try
         Base.ScopedValues.@with CURRENT => st begin
             with_state(K, st) do
-                time_limited(() -> int(st, subst(K, expr(K, f), x, intvar(K)), 0), K, max(0.0, st.deadline - time()))
+                time_limited(() -> int(st, collapse_constants(K, subst(K, expr(K, f), x, intvar(K)), intvar(K)), 0), K, max(0.0, st.deadline - time()))
             end
         end
     catch err
