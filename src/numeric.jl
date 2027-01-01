@@ -84,13 +84,33 @@ function isazero(K, u)
         v = value(K, u, p, Float64)
         s = issum(u) ? sum(t -> abs(value(K, t, p, Float64)), terms(K, u)) : 1.0
         isfinite(v) && isfinite(s) && abs(v) > 1e-6 * (1 + s) && return false
+        # relative to u's scale: a coefficient a^2/N with N near 10^700 is not zero (1.3.1 #227
+        # went through such a quartic, and polycoeffs took its other coefficients for zeros)
         setprecision(BigFloat, 256) do
-            all(j -> (w = value(K, u, _point(names, j), BigFloat); isfinite(w) && abs(w) < big(10.0)^-40), 1:2)
+            all(1:2) do j
+                q = _point(names, j)
+                w, m = value(K, u, q, BigFloat), _magnitude(K, u, q)
+                isfinite(w) && abs(w) < big(10.0)^-40 * (isfinite(m) && !iszero(m) ? m : one(m))
+            end
         end
     catch err
         err isa InterruptException && rethrow()
         false
     end
+end
+# the size of u's value with no cancellation in its sums: of each sum, the sum of its terms'
+# absolute values
+function _magnitude(K, u, p)
+    isnum(u) && return BigFloat(abs(numval(u)))
+    issum(u) && return sum(t -> _magnitude(K, t, p), terms(K, u))
+    if isprod(u) || ispow(u)
+        m = isprod(u) ? BigFloat(abs(coef(u))) : big(1.0)
+        for (b, e) in (isprod(u) ? factorpairs(u) : (base_exp(K, u),))
+            m *= isnum(e) && isreal(numval(e)) ? _magnitude(K, b, p)^BigFloat(numval(e)) : abs(value(K, pow(K, b, e), p, BigFloat))
+        end
+        return m
+    end
+    abs(value(K, u, p, BigFloat))
 end
 isequalvalue(K, u, v) = isequal(u, v) || isazero(K, sub(K, u, v))
 
