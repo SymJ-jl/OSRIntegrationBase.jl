@@ -191,11 +191,55 @@ function divrem(K::Kernel, u, v, x)
     end
     _poly(K, Q, x), _poly(K, R[1:m], x)
 end
+# du/dx: a polynomial's coefficient by coefficient, others by the rules of differentiation
+# (a function without a rule here, such as EllipticE, throws)
 function derivative(K::Kernel, u, x)
     cs = polycoeffs(K, u, x)
-    cs === nothing && throw(OSRError("D: not a polynomial"))
-    _poly(K, [mul(K, [number(K, i), cs[i+1]]) for i in 1:length(cs)-1], x)
+    cs === nothing || return _poly(K, [mul(K, [number(K, i), cs[i+1]]) for i in 1:length(cs)-1], x)
+    _derivative(K, u, x)
 end
+function _derivative(K, u, x)
+    has(u, x) || return zero_(K)
+    isequal(u, x) && return one_(K)
+    d(w) = _derivative(K, w, x)
+    issum(u) && return add(K, map(d, terms(K, u)))
+    if isprod(u)
+        fs = factors(K, u)
+        return add(K, Any[mul(K, vcat(fs[1:i-1], [d(fs[i])], fs[i+1:end])) for i in eachindex(fs) if has(fs[i], x)])
+    end
+    if ispow(u)
+        b, e = base_exp(K, u)
+        has(e, x) || return mul(K, [e, pow(K, b, sub(K, e, one_(K))), d(b)])
+        # b^e (e' log(b) + e b'/b)
+        return mul(K, [u, add(K, [mul(K, [d(e), fncall(K, :log, [b])]), mul(K, [e, d(b), inv_(K, b)])])])
+    end
+    if isfn(u)
+        f = get(SYMBOLIC_DERIVATIVE, fnname(u), nothing)
+        (f === nothing || length(fnargs(u)) != 1) && throw(OSRError("D: no rule for $(fnname(u))"))
+        z = only(fnargs(u))
+        return mul(K, [f(K, z), d(z)])
+    end
+    throw(OSRError("D: no rule"))
+end
+# f'(z) for the functions f of one argument, in the kernel's terms
+_h(K) = number(K, 1 // 2)
+_sq(K, z) = mul(K, [z, z])
+_f(K, n, z) = fncall(K, n, [z])
+const SYMBOLIC_DERIVATIVE = Dict{Symbol,Function}(
+    :log => (K, z) -> inv_(K, z), :exp => (K, z) -> _f(K, :exp, z),
+    :sqrt => (K, z) -> mul(K, [_h(K), pow(K, z, number(K, -1 // 2))]),
+    :sin => (K, z) -> _f(K, :cos, z), :cos => (K, z) -> neg(K, _f(K, :sin, z)),
+    :tan => (K, z) -> pow(K, _f(K, :sec, z), number(K, 2)), :cot => (K, z) -> neg(K, pow(K, _f(K, :csc, z), number(K, 2))),
+    :sec => (K, z) -> mul(K, [_f(K, :sec, z), _f(K, :tan, z)]), :csc => (K, z) -> neg(K, mul(K, [_f(K, :csc, z), _f(K, :cot, z)])),
+    :sinh => (K, z) -> _f(K, :cosh, z), :cosh => (K, z) -> _f(K, :sinh, z),
+    :tanh => (K, z) -> pow(K, _f(K, :sech, z), number(K, 2)), :coth => (K, z) -> neg(K, pow(K, _f(K, :csch, z), number(K, 2))),
+    :sech => (K, z) -> neg(K, mul(K, [_f(K, :sech, z), _f(K, :tanh, z)])), :csch => (K, z) -> neg(K, mul(K, [_f(K, :csch, z), _f(K, :coth, z)])),
+    :asin => (K, z) -> pow(K, sub(K, one_(K), _sq(K, z)), number(K, -1 // 2)),
+    :acos => (K, z) -> neg(K, pow(K, sub(K, one_(K), _sq(K, z)), number(K, -1 // 2))),
+    :atan => (K, z) -> inv_(K, add(K, [one_(K), _sq(K, z)])), :acot => (K, z) -> neg(K, inv_(K, add(K, [one_(K), _sq(K, z)]))),
+    :asinh => (K, z) -> pow(K, add(K, [_sq(K, z), one_(K)]), number(K, -1 // 2)),
+    :acosh => (K, z) -> inv_(K, mul(K, [pow(K, sub(K, z, one_(K)), _h(K)), pow(K, add(K, [z, one_(K)]), _h(K))])),
+    :atanh => (K, z) -> inv_(K, sub(K, one_(K), _sq(K, z))), :acoth => (K, z) -> inv_(K, sub(K, one_(K), _sq(K, z))))
 
 # the first term of a sum in about Mathematica's order (b c before a d: by the last
 # variables), the same whatever order the package keeps
