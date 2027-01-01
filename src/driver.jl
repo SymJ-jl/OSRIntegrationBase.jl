@@ -86,12 +86,14 @@ Base.show(io::IO, R::RuleSet) = print(io, "RuleSet(", length(R.rules), " rules, 
     load_rules(K, files; keep) -> RuleSet
     load_rules(K, rules) -> RuleSet
 
-The rules of OSR rule files (paths), in order, for which `keep(file, id)`; or of an iterable
+The rules of OSR rule files (paths), in order, with their host rules (hostrules.jl), for which
+`keep(file, id)`; or of an iterable
 of (file, rule) pairs, each rule as read from such a file. A rule with a head or pattern that
 has no meaning here is skipped.
 """
 load_rules(K::Kernel, files::AbstractVector{<:AbstractString}; keep = (file, id) -> true) =
-    load_rules(K, ((basename(f), r) for f in files for r in JSON.parsefile(f)["rules"] if keep(basename(f), r["id"])))
+    load_rules(K, ((basename(f), r) for f in files for r in with_host_rules(basename(f), JSON.parsefile(f)["rules"])
+                   if keep(basename(f), r["id"])))
 function load_rules(K::Kernel, rules)
     out, skipped = Rule[], Pair{String,String}[]
     for (file, r) in rules
