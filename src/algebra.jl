@@ -416,14 +416,32 @@ function expand_integrand(K, u, x)
     end
     ts = expand_linear(K, u, x)
     ts === nothing || length(ts) < 2 || return add(K, ts)
+    # a rational function over two or more factors: in partial fractions before expanding, as
+    # RUBI's ExpandExpression (SmartApart, then Expand): P(x)/(q1 q2), from 1.3.2 #2 (1.3.1
+    # #227), is two terms over q1 and q2, not P's terms over q1 q2
+    if !issum(u) && rational_in_x(K, u, x) && _x_factors(K, u, x) >= 2
+        v = _apart(K, u, x)
+        v === nothing || return v
+    end
     v = expand(K, u)
     issum(v) && return v
     # a rational function in partial fractions over its denominator's own factors, as RUBI's
     # Apart (1/((a + c x^4)^2 (d + e x)), 1.3.1 #405)
-    # (not with cancel over coefficients with radicals, as 1.3.3 #14's quadratics have: that ran
-    # past the time limit, 1.3.1 #151-#157; with roots of numbers, in the field they generate)
-    v = !rational_in_x(K, u, x) ? nothing : _has_radical(K, u) ? apart_radical(K, u, x) : apart_given(K, u, x)
+    v = rational_in_x(K, u, x) ? _apart(K, u, x) : nothing
     v === nothing ? throw(OSRError("ExpandIntegrand: not done")) : v
+end
+# (not with cancel over coefficients with radicals, as 1.3.3 #14's quadratics have: that ran
+# past the time limit, 1.3.1 #151-#157; with roots of numbers, in the field they generate; with
+# other radicals, each a symbol)
+function _apart(K, u, x)
+    _has_radical(K, u) || return apart_given(K, u, x)
+    v = apart_radical(K, u, x)
+    v === nothing ? apart_symbolic_radicals(K, u, x) : v
+end
+# the number of factors of u's denominator with x
+function _x_factors(K, u, x)
+    d = numer_denom(K, u)[2]
+    count(((b, e),) -> has(b, x), isprod(d) ? factorpairs(d) : (base_exp(K, d),))
 end
 
 # ---- the form the patterns expect
