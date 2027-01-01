@@ -11,7 +11,7 @@
 end
 
 # u is an unevaluated integral or derivative (CalculusQ)
-_calculusq(u) = isfn(u) && fnname(u) in (:Int, :Integrate, :D, :Dif, :Subst)
+_calculusq(u) = isfn(u) && fnname(u) in (:Int, :Integrate, :D, :Dif, :Derivative, :Subst, :Unintegrable, :CannotIntegrate)
 
 # u's parts, as FunctionOfLinear walks them: a sum's terms, a product's factors, a power's
 # base and exponent, a function's arguments
