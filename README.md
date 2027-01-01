@@ -25,6 +25,29 @@ There are currently two:
 
 This package contains what the two have in common: reading the rules, evaluating their guards and results, the search over them (with cycles, integrals that cancel and a time limit), a numeric check of an answer, and a first set of Rubi's utilities.
 
+## The rules
+
+The rules come with this package, as the `osr-rules-condensed` artifact: the rule files of one
+commit of [OpenSymbolicRules/Integration](https://github.com/OpenSymbolicRules/Integration)
+(MIT License, copyright (c) 2026 Sébastien Celles), condensed: without whitespace and without
+what no loader reads (each rule's provenance, each file's schema and semantics). Pkg downloads
+it (about 400 KB) when the package is installed; after that the rules work offline.
+`OSRIntegrationBase.rules_version()` gives the Integration commit. A backend chooses which
+rule files it loads: `rule_files(; files)`; without `files`, all of RUBI 4.16.1's, in its
+load order.
+
+Two alternatives, for the latest rules or for work on them:
+
+* `ENV["OSR_RULES_DIR"] = dir` or `OSRIntegrationBase.use_rules_dir!(dir)`: the rules of an
+  Integration checkout (or of a condensed tree) in `dir`.
+* `OSRIntegrationBase.update_rules!(; ref = "main")`: download the Integration repository at
+  a branch, tag or commit (into a Scratch.jl space, kept for offline use) and use it.
+  `use_rules_dir!(nothing)` goes back to the artifact.
+
+To build a new artifact from an Integration checkout, run
+`julia --project=scripts scripts/build_rules.jl INTEGRATION_DIR OUTDIR`. It gives the tarball,
+to attach to a release tagged `rules-<short commit>`, and the entry to put in `Artifacts.toml`.
+
 This package does nothing alone. A symbolic package supplies a `Kernel`: its expressions, its matcher, its algebra. `src/kernel.jl` states the interface.
 
 ## Who does the algebra

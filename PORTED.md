@@ -40,6 +40,7 @@ the RUBI test sections with the base's version.
 | `powervariable.jl`: `NonsumQ`, `PowerVariableExpn`, `_pv_degree`, `_pv_subst`, `AlgebraicFunctionQ` | `utilities.jl` (`NonsumQ`); `powervariable.jl` (`PowerVariableExpn`); `structure.jl` (`AlgebraicFunctionQ`) | The same logic with the kernel interface; c is found as the base over x without cancel | #31 |
 | `simpler.jl`: `SimplerIntegrandQ`, `_cancel_common_factors`, `_rational_function_exponents` | `simpler.jl` | The same logic with the kernel interface | #34 |
 | `substfor.jl`: `SubstFor`, `FunctionOfQ`, `FunctionOfExpnQ`, `_subst_for`, `_subst_for_aux`, `_function_of_expn` | `structure.jl` (`SubstFor`, `FunctionOfQ`, `FunctionOfExpnQ`) | Not for a trig or hyperbolic v: SubstFor throws and FunctionOfQ is false (SymJOSR's `trigsubst.jl` does those). The result is not factored (SymJOSR's `_factored`, for the trig case) | #35 |
+| `fetch.jl`: `rules_dir`, `use_rules_dir!`, `download_rules`, `update_rules!`, `rules_version`, `rule_files`, `RUBI_LOAD_ORDER` (`rubi_load_order.txt`) | `fetch.jl`, `integration.jl` (`rule_files`, `RUBI_LOAD_ORDER`) | The default is the osr-rules-condensed artifact, not a download of `main`; `OSR_RULES_DIR` for `SYMJOSR_INTEGRATION_DIR` (still read by SymJOSR); `upstream_dir` for the test problems; `on_rules_change` for a client's cache; `rule_files` takes a client's list of files, and paths | #36 |
 
 Also from SymJOSR, as hooks rather than code: `cycle_key` (#4), whose default in the base adds
 no test; SymJOSR supplies its own key.

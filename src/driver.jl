@@ -121,9 +121,6 @@ end
 "the pattern to compile, when rule_info changes it"
 compiled_osr(::Kernel, info, p) = p
 
-"the rule files of dir (paths), in the order of its order.txt: RUBI's, on which a rule's priority depends"
-rule_files(dir::AbstractString) = [joinpath(dir, l) for l in eachline(joinpath(dir, "order.txt")) if !isempty(l)]
-
 struct TimedOut <: Exception end
 struct NotIntegrated <: Exception end          # an Int in a rule's result has no antiderivative
 
