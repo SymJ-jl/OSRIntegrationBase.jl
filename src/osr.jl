@@ -32,7 +32,8 @@ end
 
 # What the kernel K gives a head or a name: what is registered above, or its own. A package with
 # its own versions (SymJOSR has all of RUBI's utilities) overrides these.
-head_function(K::Kernel, h) = get(FUNCS, h, nothing)         # f(K, args...), or nothing
+head_function(K::Kernel, h) =                                # f(K, args...), or nothing
+    h == "Factor" ? (has_factor(K) ? factor : nothing) : get(FUNCS, h, nothing)
 special_head(K::Kernel, h) = get(SPECIAL, h, nothing)        # f(args, c), or nothing
 atom(K::Kernel, n) = nothing                                 # a name's value (EulerGamma, ...), or nothing
 # f[args...] for a slot f_ in place of a function: f is what the matcher bound, or FuncName

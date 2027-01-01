@@ -94,7 +94,7 @@ end
 # u, rational in x, in partial fractions over its denominator's own factors; nothing when
 # that gives no sum, or a factor is not a polynomial in x, or the factors aren't coprime. The
 # sum is checked against u numerically.
-function apart_given(K, u, x; maxdeg = 16, maxsize = 400)
+function apart_given(K, u, x; maxdeg = 24, maxsize = 400)
     # (cancel on large coefficients runs GCDs that aren't interrupted: 1.3.1 #295's path through
     # 1.3.1 #4's cube roots, where this took gigabytes past the time limit)
     treesize(K, u, maxsize) > maxsize && return nothing

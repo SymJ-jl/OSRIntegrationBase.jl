@@ -86,7 +86,11 @@ for f in (:number, :intvar, :symbol, :constant, :add, :mul, :pow, :fncall,
 end
 
 function gcd end                              # (not Base's)
+# Factor[u]: a kernel that can factor polynomials defines both (SymbolicUtilsOSR does, with
+# Nemo loaded). The head Factor is defined only for such a kernel, so that the rules using it
+# (1.3.3 #8-#12) load only where they can fire.
 factor(K::Kernel, u) = u
+has_factor(::Kernel) = false
 splits_powers(::Kernel) = false
 
 pattern_form(::Kernel, p) = normal_pattern(p)
