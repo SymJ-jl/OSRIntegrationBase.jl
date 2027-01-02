@@ -93,3 +93,36 @@ end
         end
     end
 end
+
+@testset "Section 8's functions: values, derivatives" begin
+    B = OSRIntegrationBase
+    setprecision(BigFloat, 256) do
+        C(x) = Complex{BigFloat}(x)
+        near(a, b, tol = big(10)^-60) = abs(a - b) < tol
+        h = big(10)^-30
+        dd(f, z) = (f(z + h) - f(z - h)) / 2h
+        z = Complex{BigFloat}(big"0.7", big"0.4")
+        # the functions whose derivatives are elementary, at a complex point
+        for (f, d) in ((B._fresnels, w -> sin(big(π) * w^2 / 2)), (B._fresnelc, w -> cos(big(π) * w^2 / 2)),
+                       (B._sinint, w -> sin(w) / w), (B._cosint, w -> cos(w) / w),
+                       (B._sinhint, w -> sinh(w) / w), (B._coshint, w -> cosh(w) / w))
+            @test near(dd(f, z), d(z), big(10)^-40)
+        end
+        w = B._lambertw(z)
+        @test near(w * exp(w), z)
+        # ζ(2) = π²/6; ζ(s, 1) = ζ(s); ζ(s, a) - ζ(s, a + 1) = a^-s; ψ(1) = -γ; ψ'(1) = π²/6;
+        # ψ(z + 1) = ψ(z) + 1/z; ψ^(-1) = log Γ
+        @test near(B._zetaval(C(2)), big(π)^2 / 6)
+        @test near(B._zetaval(C(big"2.5"), C(1)), B._zetaval(C(big"2.5")))
+        @test near(B._zetaval(C(3), z) - B._zetaval(C(3), z + 1), z^-3)
+        @test near(B._polygamma(C(0), C(1)), C(-big(Base.MathConstants.eulergamma)))
+        @test near(B._polygamma(C(1), C(1)), big(π)^2 / 6)
+        @test near(B._polygamma(C(0), z + 1) - B._polygamma(C(0), z), 1 / z)
+        @test near(B._polygamma(C(-1), z), log(B._gamma(z)))
+        # E_n: E_1 = Γ(0, z); E_n' = -E_(n-1); J_ν: J_(1/2)(z) = sqrt(2/(π z)) sin z; pFq: 1F1(1; 2; z) = (e^z - 1)/z
+        @test near(B._expint(C(1), z), B._gamma(C(0), z))
+        @test near(dd(w -> B._expint(C(3), w), z), -B._expint(C(2), z), big(10)^-40)
+        @test near(B._besselj(C(1 // 2), z), sqrt(2 / (big(π) * z)) * sin(z))
+        @test near(B._hypergeometricpfq(C(1), C(1), C(1), C(2), z), (exp(z) - 1) / z)
+    end
+end

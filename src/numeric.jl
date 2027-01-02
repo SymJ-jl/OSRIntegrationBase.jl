@@ -153,7 +153,7 @@ function dvalue(K, u, env, x::Symbol, ::Type{T}) where {T}
         f, as = fnname(u), map(d, fnargs(u))
         a, da = first.(as), last.(as)
         all(iszero, da) && return haskey(NUMERIC, f) ? Complex{T}(NUMERIC[f](a...)) : Complex{T}(ARBITRARY), o
-        haskey(DERIVATIVE, f) && return Complex{T}(NUMERIC[f](a[1])), DERIVATIVE[f](a[1]) * da[1]
+        length(a) == 1 && haskey(DERIVATIVE, f) && return Complex{T}(NUMERIC[f](a[1])), DERIVATIVE[f](a[1]) * da[1]
         still(i) = iszero(da[i]) || abs(da[i]) < sqrt(eps(T)) || throw(DomainError(f, "a parameter depends on x"))
         if f === :gamma && length(a) == 2
             # ∂Γ(a, z)/∂z = -z^(a - 1) e^-z
@@ -166,6 +166,32 @@ function dvalue(K, u, env, x::Symbol, ::Type{T}) where {T}
             n, z = a
             d = _polylog(n - 1, z) / z
             return _polylog(n, z), d * da[2]
+        elseif f === :expint
+            # d/dz E_n(z) = -E_{n-1}(z)
+            still(1)
+            n, z = a
+            return _expint(n, z), -_expint(n - 1, z) * da[2]
+        elseif f === :zeta && length(a) == 2
+            # ∂ζ(s, a)/∂a = -s ζ(s + 1, a)
+            still(1)
+            s, w = a
+            return _zetaval(s, w), -s * _zetaval(s + 1, w) * da[2]
+        elseif f === :polygamma
+            still(1)
+            n, z = a
+            return _polygamma(n, z), _polygamma(n + 1, z) * da[2]
+        elseif f === :besselj
+            # J_ν' = (J_{ν-1} - J_{ν+1})/2
+            still(1)
+            ν, z = a
+            return _besselj(ν, z), (_besselj(ν - 1, z) - _besselj(ν + 1, z)) / 2 * da[2]
+        elseif f === :hypergeometricpfq
+            # d/dz pFq(a; b; z) = (∏a/∏b) pFq(a + 1; b + 1; z)
+            foreach(still, 1:length(a)-1)
+            p, q, z = Int(real(a[1])), Int(real(a[2])), a[end]
+            ps, qs = a[3:2+p], a[3+p:2+p+q]
+            c = prod(ps; init = one(z)) / prod(qs; init = one(z))
+            return _hypergeometricpfq(a...), c * _hypergeometricpfq(a[1], a[2], (ps .+ 1)..., (qs .+ 1)..., z) * da[end]
         elseif f === :_₂F₁
             foreach(still, 1:3)
             p, q, r, z = a

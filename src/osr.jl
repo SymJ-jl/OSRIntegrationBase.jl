@@ -35,7 +35,8 @@ end
 head_function(K::Kernel, h) =                                # f(K, args...), or nothing
     h == "Factor" ? (has_factor(K) ? factor : nothing) : get(FUNCS, h, nothing)
 special_head(K::Kernel, h) = get(SPECIAL, h, nothing)        # f(args, c), or nothing
-atom(K::Kernel, n) = nothing                                 # a name's value (EulerGamma, ...), or nothing
+# a name's value, or nothing: EulerGamma is the name eulergamma (its value in NUMERIC_NAMES)
+atom(K::Kernel, n) = n == "EulerGamma" ? symbol(K, :eulergamma) : nothing
 # f[args...] for a slot f_ in place of a function: f is what the matcher bound, or FuncName
 apply_head(K::Kernel, f::Symbol, vs) = fncall(K, f, vs)
 "a function's name as a value, as in MemberQ[{Sin, Cos}, F]"
