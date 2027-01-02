@@ -459,7 +459,53 @@ function expand_integrand(K, u, x)
     # Apart (1/((a + c x^4)^2 (d + e x)), 1.3.1 #405)
     v = rational_in_x(K, u, x) ? _apart(K, u, x) : _expand_rational_part(K, u, x)
     v === nothing && (v = _expand_in_power(K, u, x))
+    v === nothing && (v = _expand_log_linear_product(K, u, x))
     v === nothing ? throw(OSRError("ExpandIntegrand: not done")) : v
+end
+# P(x) (a + b log(...))^n, P a polynomial and n not a natural number, x in the logs only through
+# one linear w = d + e x: P in powers of w, each term times the power (after SymJOSR's
+# _expand_log_linear_product; 3.3 #11, x/log(c (a + b x)^p), 3.4 #102). The sum, or nothing.
+function _linear_in_logs!(out, K, u, x)
+    has(u, x) || return out
+    if isfn(u) && fnname(u) === :log
+        _linear_parts!(out, K, fnargs(u)[1], x)
+    elseif !isleaf(u)
+        foreach(a -> _linear_in_logs!(out, K, a, x), _parts(K, u))
+    end
+    out
+end
+function _linear_parts!(out, K, u, x)
+    has(u, x) || return out
+    if issum(u) && linearq(K, u, x)
+        any(w -> isequal(w, u), out) || push!(out, u)
+    elseif isequal(u, x)
+        any(w -> isequal(w, u), out) || push!(out, u)
+    elseif !isleaf(u)
+        foreach(a -> _linear_parts!(out, K, a, x), _parts(K, u))
+    end
+    out
+end
+function _expand_log_linear_product(K, u, x)
+    isprod(u) || return nothing
+    fs = factors(K, u)
+    i = findfirst(fs) do f
+        ispow(f) || return false
+        B, e = base_exp(K, f)
+        !has(e, x) && !(isintnum(e) && numval(e) >= 0) && !isempty(_linear_in_logs!(Any[], K, B, x))
+    end
+    i === nothing && return nothing
+    B = base_exp(K, fs[i])[1]
+    ws = _linear_in_logs!(Any[], K, B, x)
+    length(ws) == 1 || return nothing
+    w = only(ws)
+    y = symbol(K, :𝓌)
+    has(subst(K, B, w, y), x) && return nothing
+    P = mul(K, Any[f for (j, f) in enumerate(fs) if j != i])
+    cs = polycoeffs(K, P, x)
+    (cs === nothing || length(cs) < 2 || any(c -> has(c, x), cs)) && return nothing
+    a, b = coefficient(K, w, x, zero_(K)), coefficient(K, w, x, one_(K))
+    qs = _shift(K, cs, a, b)
+    add(K, [mul(K, [q, pow(K, w, number(K, k - 1)), fs[i]]) for (k, q) in enumerate(qs) if !isazero(K, q)])
 end
 # u = r w, r a product of powers of linear functions, two or more, and w the other factors: r
 # in partial fractions, each term times w, as RUBI's ExpandIntegrand does (a + b x + c x^2)^p
