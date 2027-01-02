@@ -82,7 +82,24 @@ nonfree_factors(K, u, x) = mul(K, [f for f in factors(K, u) if !isfree(f, x)])
 # (of a sum, RUBI also takes out a common factor and a sign: not done here. The answer
 # differs by a constant.)
 @osrfunc RemoveContent(K, u, x) = isprod(u) ? nonfree_factors(K, u, x) : u
-@osrfunc Subst(K, u, x, v) = subst(K, u, x, v)
+# Subst[u, x, v]; for an expression x, as RUBI's 3.3 #50 has (Subst[Int[...], c d^n (e + f x)^(m
+# n), c (d (e + f x)^m)^n]), also each part of u equal to x in another form: the integral may have
+# written e + f x otherwise, and a log left of the one form and one of the other differ by 2πik
+# (3.3 #489-#495: (a + b log(...))^2 answers wrong)
+@osrfunc Subst(K, u, x, v) = isleaf(x) ? subst(K, u, x, v) : _subst_equal(K, subst(K, u, x, v), x, v)
+function _subst_equal(K, u, a, v)
+    names = leaves!(Set{Symbol}(), K, a)
+    n = treesize(K, a, 10^6)
+    function rec(w)
+        isleaf(w) && return w
+        ns = leaves!(Set{Symbol}(), K, w)
+        if names ⊆ ns && treesize(K, w, 4n) <= 4n && isazero(K, sub(K, w, a))
+            return v
+        end
+        _map_parts(K, rec, w)
+    end
+    rec(u)
+end
 # Rule[a, b], a -> b, and ReplaceAll[u, rules], u /. rules: substitution, as 1.3.4 and others
 # use it to shift x (Px /. x -> x - S). With a list the rules apply at once, as in Mathematica:
 # each a goes to a symbol of its own first.

@@ -63,3 +63,33 @@ end
         @test near(B._gamma(C("-2"), z), (B._gamma(C("-1"), z) - z^-2 * exp(-z)) / -2)
     end
 end
+
+@testset "PolyLog and ζ: values to 256 bits" begin
+    B = OSRIntegrationBase
+    setprecision(BigFloat, 256) do
+        C(x) = Complex{BigFloat}(x)
+        p, l2 = big(π), log(big(2))
+        near(a, b, tol = big(10)^-60) = abs(a - b) < tol
+        # known values; the inversion formula; Li_n(-1) = -(1 - 2^(1-n)) ζ(n)
+        @test near(B._li(2, C(1 // big(2))), p^2 / 12 - l2^2 / 2)
+        @test near(B._li(2, C(-1)), -p^2 / 12)
+        @test near(B._li(2, C(-3)) + B._li(2, C(-1 // big(3))), -p^2 / 6 - log(big(3))^2 / 2)
+        @test near(B._li(3, C(-1)), -3 * B._zeta_int(3, BigFloat) / 4)
+        @test near(B._zeta_c(C(2)), p^2 / 6) && near(B._zeta_c(C(-1)), C(-1 // big(12))) && near(B._zeta_c(C(0)), C(-1 // big(2)))
+        # d/dz Li_s(z) = Li_{s-1}(z)/z, for integer and complex orders, in each region (|z| <= 1/2,
+        # the expansion in log z, |z| >= 2)
+        h = big(10)^-30
+        s = Complex{BigFloat}(big"2.3", big"0.4")
+        for z in (Complex{BigFloat}(big"0.3", big"0.2"), Complex{BigFloat}(big"0.9", big"-0.6"), Complex{BigFloat}(big"-2.5", big"1.5"))
+            for n in 2:4
+                @test near((B._li(n, z + h) - B._li(n, z - h)) / 2h, (n == 2 ? -log(1 - z) : B._li(n - 1, z)) / z, big(10)^-40)
+            end
+            @test near((B._li_general(s, z + h) - B._li_general(s, z - h)) / 2h, B._li_general(s - 1, z) / z, big(10)^-40)
+        end
+        # continuous across |z| = 1/2 and 2
+        for r in (big"0.5", big"2.0")
+            w = r * cis(big"0.7")
+            @test near(B._li(3, w * (1 + big(10)^-40)), B._li(3, w * (1 - big(10)^-40)), big(10)^-35)
+        end
+    end
+end

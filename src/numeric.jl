@@ -160,6 +160,12 @@ function dvalue(K, u, env, x::Symbol, ::Type{T}) where {T}
             still(1)
             p, z = a
             return _gamma(p, z), -z^(p - 1) * exp(-z) * da[2]
+        elseif f === :polylog
+            # d/dz Li_n(z) = Li_{n-1}(z)/z, Li_1(z) = -log(1 - z)
+            still(1)
+            n, z = a
+            d = _polylog(n - 1, z) / z
+            return _polylog(n, z), d * da[2]
         elseif f === :_₂F₁
             foreach(still, 1:3)
             p, q, r, z = a
