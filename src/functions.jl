@@ -27,6 +27,7 @@ _all(f, u) = f(u)
 isfree(u, x) = !has(u, x)
 
 @osrfunc FreeQ(K, u, x) = _all(t -> isfree(t, x), u)
+@osrfunc TrueQ(K, u) = u === true
 @osrfunc EqQ(K, u, v) = isequalvalue(K, u, v)
 @osrfunc NeQ(K, u, v) = !isequalvalue(K, u, v)
 @osrfunc IntegerQ(K, u) = isintnum(u)

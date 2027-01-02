@@ -45,6 +45,9 @@ end
 apply_head(K::Kernel, f::FuncName, vs) = head_function(K, f.name)(K, vs...)
 
 const CONSTANTS = Dict("Pi" => :Pi, "E" => :E, "ImaginaryI" => :I, "I" => :I)
+# RUBI's settings, as RUBI has them by default: $UseGamma False (answers with ExpIntegralEi,
+# not Gamma, where a rule offers both: 2.3 #26 and 41 others)
+const SETTINGS = Dict{String,Bool}("\$UseGamma" => false)
 
 # the kernel, the slots' values, the state of the integration and the depth in it; free:
 # unbound names are variables (reading a problem)
@@ -64,6 +67,7 @@ function ev(n::AbstractString, c::Ctx)
     v === nothing || return v
     n == "True" && return true
     n == "False" && return false
+    haskey(SETTINGS, n) && return SETTINGS[n]
     haskey(CONSTANTS, n) && return constant(c.K, CONSTANTS[n])
     v = atom(c.K, n)
     v === nothing || return v
@@ -132,7 +136,7 @@ _with_values(n, vals) = n isa AbstractString ? get(vals, n, n) :
 # the heads and names in n that have no meaning for K
 function unknown!(out, K, n, slots)
     if n isa AbstractString
-        n in ("x", "True", "False") || n in slots || haskey(CONSTANTS, n) || atom(K, n) !== nothing ||
+        n in ("x", "True", "False") || n in slots || haskey(CONSTANTS, n) || haskey(SETTINGS, n) || atom(K, n) !== nothing ||
             head_function(K, n) !== nothing || push!(out, n)
     elseif isapp(n)
         h = head(n)
