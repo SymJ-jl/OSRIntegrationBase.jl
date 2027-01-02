@@ -244,9 +244,13 @@ function _derivative(K, u, x)
         return mul(K, [u, add(K, [mul(K, [d(e), fncall(K, :log, [b])]), mul(K, [e, d(b), inv_(K, b)])])])
     end
     if isfn(u)
+        as = fnargs(u)
+        if length(as) == 2 && !has(as[1], x) && haskey(SYMBOLIC_DERIVATIVE2, fnname(u))
+            return mul(K, [SYMBOLIC_DERIVATIVE2[fnname(u)](K, as...), d(as[2])])
+        end
         f = get(SYMBOLIC_DERIVATIVE, fnname(u), nothing)
-        (f === nothing || length(fnargs(u)) != 1) && throw(OSRError("D: no rule for $(fnname(u))"))
-        z = only(fnargs(u))
+        (f === nothing || length(as) != 1) && throw(OSRError("D: no rule for $(fnname(u))"))
+        z = only(as)
         return mul(K, [f(K, z), d(z)])
     end
     throw(OSRError("D: no rule"))
