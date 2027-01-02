@@ -47,9 +47,9 @@ the RUBI test sections with the base's version.
 | `exponential.jl`: `PowerOfLinearQ`, `PowerOfLinearMatchQ`, `NormalizePowerOfLinear`, `PowerQ`, `ExpandLinearProduct`, `Exponent`, `FullSimplify` | `utilities.jl`, `predicates.jl`, `sums.jl` | `_linear_power` finds the linear factor from the coefficients, without `factor`; `FullSimplify` writes logs of integer powers as multiples | #41 |
 | `hostrules.jl`: 2.3 #30 with `F^v_` for `F^(a. + b. v_)` (`_whole_exponent_rule`) | `structure.jl` | A `HOST_EDITS` entry for that rule alone | #41 |
 | `functions2.jl`: `ExpandIntegrand[u, v, x]` over the roots of v's binomial or quadratic, for u with x in an exponent or a function (`_over_roots`) | `utilities.jl` (`_split_roots`, `_transcendental_in_x`) | The quadratic's two terms written down; the binomial's by `_binomial_over_roots` | #41 |
-| `special.jl`: `PolyLog` (its simplifications for orders <= 1), `LogIntegral`, `LogGamma`; values of Li_s(z) for any order and of ζ at complex points | `heads.jl` (`_polylog`), `specialfunctions.jl` | Values by series, inversion and the expansion in log z, in BigFloat, not by SymJ's numeric functions | — |
-| `logarithm.jl`: `InverseFunctionFreeQ`, `MemberQ`, `ProductQ`, `FunctionOfLog`, `RationalFunctionExponents` (as a head) | `structure.jl`, `utilities.jl`, `sums.jl`, `simpler.jl` | `MemberQ` compares a function's name by its Julia name | — |
-| `algebra.jl`: `ExpandIntegrand` of P(x) (a + b log(...))^n, x in the logs through one linear w, in powers of w (`_expand_log_linear_product`) | `utilities.jl` | P's coefficients in w by `_shift` | — |
+| `special.jl`: `PolyLog` (its simplifications for orders <= 1), `LogIntegral`, `LogGamma`; values of Li_s(z) for any order and of ζ at complex points | `heads.jl` (`_polylog`), `specialfunctions.jl` | Values by series, inversion and the expansion in log z, in BigFloat, not by SymJ's numeric functions | #42 |
+| `logarithm.jl`: `InverseFunctionFreeQ`, `MemberQ`, `ProductQ`, `FunctionOfLog`, `RationalFunctionExponents` (as a head) | `structure.jl`, `utilities.jl`, `sums.jl`, `simpler.jl` | `MemberQ` compares a function's name by its Julia name | #42 |
+| `algebra.jl`: `ExpandIntegrand` of P(x) (a + b log(...))^n, x in the logs through one linear w, in powers of w (`_expand_log_linear_product`) | `utilities.jl` | P's coefficients in w by `_shift` | #42 |
 
 Also from SymJOSR, as hooks rather than code: `cycle_key` (#4), whose default in the base adds
 no test; SymJOSR supplies its own key.
