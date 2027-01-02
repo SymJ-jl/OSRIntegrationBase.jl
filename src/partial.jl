@@ -52,3 +52,32 @@ function _zero_ints(K, v)
     end
     foldl((w, t) -> subst(K, w, t, zero_(K)), ts; init = w)
 end
+
+# A sum whose terms share a radical factor, f^p with p not an integer and f a sum, as the
+# factor, to its least power in the terms, times the sum of the rest: no rule integrates
+# 1/sqrt(E^x + x) or E^x/sqrt(E^x + x), and 9.3 #8 integrates (1 + E^x) (E^x + x)^(-1/2)
+# (2.3 #744-#756; SymJOSR's partial integrals cancel). For a kernel's after_rules: the
+# antiderivative, or nothing.
+function common_radical_int(K, st, u, depth)
+    issum(u) || return nothing
+    x = intvar(K)
+    ts = terms(K, u)
+    pairs(t) = isprod(t) ? factorpairs(t) : ispow(t) ? [base_exp(K, t)] : Any[]
+    # the radical bases of the first term, with the least power of each in all the terms
+    cands = [(b, numval(e)) for (b, e) in pairs(ts[1]) if issum(b) && has(b, x) && isexactnum(e) && !isinteger(numval(e))]
+    common = Any[]
+    for (b, p) in cands
+        ok = true
+        for t in ts[2:end]
+            k = findfirst(((c, e),) -> isequal(c, b) && isexactnum(e) && isinteger(numval(e) - p), pairs(t))
+            k === nothing && (ok = false; break)
+            p = min(p, numval(pairs(t)[k][2]))
+        end
+        ok && push!(common, pow(K, b, number(K, p)))
+    end
+    isempty(common) && return nothing
+    f = mul(K, common)
+    rest = cancel(K, add(K, [mul(K, [t, inv_(K, f)]) for t in ts]))
+    (issum(rest) || issum(numer_denom(K, rest)[1])) || return nothing
+    int(st, mul(K, [rest, f]), depth + 1)
+end

@@ -155,7 +155,12 @@ function dvalue(K, u, env, x::Symbol, ::Type{T}) where {T}
         all(iszero, da) && return haskey(NUMERIC, f) ? Complex{T}(NUMERIC[f](a...)) : Complex{T}(ARBITRARY), o
         haskey(DERIVATIVE, f) && return Complex{T}(NUMERIC[f](a[1])), DERIVATIVE[f](a[1]) * da[1]
         still(i) = iszero(da[i]) || abs(da[i]) < sqrt(eps(T)) || throw(DomainError(f, "a parameter depends on x"))
-        if f === :_₂F₁
+        if f === :gamma && length(a) == 2
+            # ∂Γ(a, z)/∂z = -z^(a - 1) e^-z
+            still(1)
+            p, z = a
+            return _gamma(p, z), -z^(p - 1) * exp(-z) * da[2]
+        elseif f === :_₂F₁
             foreach(still, 1:3)
             p, q, r, z = a
             return _hyp2f1(p, q, r, z), p * q / r * _hyp2f1(p + 1, q + 1, r + 1, z) * da[4]

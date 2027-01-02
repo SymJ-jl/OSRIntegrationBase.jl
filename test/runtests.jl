@@ -33,3 +33,33 @@ using Test, OSRIntegrationBase
         @test_throws ArgumentError B.use_rules_dir!(joinpath(t, "nothing here"))
     end
 end
+
+@testset "Special functions: values to 256 bits" begin
+    B = OSRIntegrationBase
+    setprecision(BigFloat, 256) do
+        C(s) = Complex{BigFloat}(parse(BigFloat, s))
+        near(a, b, tol = big(10)^-60) = abs(a - b) < tol
+        z1, z = C("1"), Complex{BigFloat}(big"0.7", big"0.4")
+        @test near(B._erf(z1), C("0.842700792949714869341220635082609259296066997966302908459937897834717"))
+        @test near(B._erfc(z1), 1 - B._erf(z1))
+        @test near(B._erfi(z), -im * B._erf(im * z))
+        # Float64 values (SpecialFunctions'), and each derivative by a central difference
+        @test abs(B._erfi(z1) - 1.6504257587975428) < 1e-15
+        @test abs(B._expinti(z1) - 1.8951178163559366) < 1e-15
+        @test abs(B._gamma(C("0"), z1) - 0.21938393439552029) < 1e-15
+        h = big(10)^-30
+        d(f, w) = (f(w + h) - f(w - h)) / 2h
+        for f in (:erf, :erfi, :expinti)
+            @test near(d(getfield(B, Symbol(:_, f)), z), B.DERIVATIVE[f](z), big(10)^-40)
+        end
+        a = Complex{BigFloat}(big"1.3", big"-0.2")
+        @test near(d(w -> B._gamma(a, w), z), -z^(a - 1) * exp(-z), big(10)^-40)
+        # Γ(1/2) = √π, Γ(5) = 24; Γ(1, z) = e^-z; Γ(0, x) = -Re Ei(-x) (Ei on its principal branch); Γ(a + 1, z) = a Γ(a, z) + z^a e^-z
+        @test near(B._gamma(C("0.5")), sqrt(Complex{BigFloat}(big(π))))
+        @test near(B._gamma(C("5")), C("24"))
+        @test near(B._gamma(C("1"), z), exp(-z))
+        @test near(B._gamma(C("0"), z1), -real(B._expinti(-z1)))
+        @test near(B._gamma(a + 1, z), a * B._gamma(a, z) + z^a * exp(-z))
+        @test near(B._gamma(C("-2"), z), (B._gamma(C("-1"), z) - z^-2 * exp(-z)) / -2)
+    end
+end

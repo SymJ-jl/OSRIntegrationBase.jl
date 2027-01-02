@@ -169,9 +169,48 @@ end
 @osrfunc Simplify(K, u) = simplify(K, u)
 @osrfunc Expand(K, u, x...) = expand(K, u)
 @osrfunc ExpandToSum(K, us...) = expand_to_sum(K, length(us) == 3 ? mul(K, [us[1], us[2]]) : us[1], us[end])
-# (ExpandIntegrand[u, v, x]: v expanded and each term times u)
-@osrfunc ExpandIntegrand(K, u, x, y = nothing) = y === nothing ? expand_integrand(K, u, x) :
-    add(K, [mul(K, [u, t]) for t in terms(K, expand_integrand(K, x, y))])
+# (ExpandIntegrand[u, v, x]: v expanded and each term times u; v over its binomial's or
+# quadratic's roots when it is not a sum and u has x in an exponent or a function, as
+# SymJOSR's: F^(a + b x)/(c + d x^2) is a sum of F^(a + b x)/(x - r), each with its rule, 2.3
+# #62-#65)
+@osrfunc function ExpandIntegrand(K, u, x, y = nothing)
+    y === nothing && return expand_integrand(K, u, x)
+    u, v, x = u, x, y
+    w = try
+        expand_integrand(K, v, x)
+    catch err
+        (err isa OSRError && _transcendental_in(K, u, x)) || rethrow()
+        v
+    end
+    if !issum(w) && _transcendental_in(K, u, x)
+        ts = _over_roots(K, v, x)
+        ts === nothing || (w = add(K, ts))
+    end
+    add(K, [mul(K, [u, t]) for t in terms(K, w)])
+end
+_transcendental_in(K, u, x) = has(u, x) && ((isfn(u) && fnname(u) !== :sqrt) ||
+    (ispow(u) && has(base_exp(K, u)[2], x)) || (isprod(u) && any(((b, e),) -> has(e, x), factorpairs(u))) ||
+    ((issum(u) || isprod(u) || ispow(u) || isfn(u)) && any(a -> _transcendental_in(K, a, x), _parts(K, u))))
+# N(x)/B, B a binomial a + b x^n or a quadratic a + b x + c x^2 with distinct roots, N of lower
+# degree: the terms over x - r for B's roots r, or nothing
+function _over_roots(K, v, x)
+    nu, de = numer_denom(K, v)
+    cs, cn = polycoeffs(K, expand(K, de), x), polycoeffs(K, expand(K, nu), x)
+    (cs === nothing || cn === nothing || any(c -> has(c, x), vcat(cs, cn))) && return nothing
+    length(cs) - 1 == 2 || return _binomial_over_roots(K, v, x)
+    length(cn) <= 2 || return nothing
+    a, b, c = cs
+    disc = sub(K, pow(K, b, number(K, 2)), mul(K, [number(K, 4), a, c]))
+    isazero(K, disc) && return nothing
+    isazero(K, b) && return _binomial_over_roots(K, v, x)
+    q = rt(K, disc, 2)
+    r1 = mul(K, [sub(K, neg(K, b), q), inv_(K, mul(K, [number(K, 2), c]))])
+    r2 = mul(K, [sub(K, q, b), inv_(K, mul(K, [number(K, 2), c]))])
+    N(r) = length(cn) == 1 ? cn[1] : add(K, [cn[1], mul(K, [cn[2], r])])
+    # N/(c (x - r1)(x - r2)) = N(r1)/(c (r1 - r2)(x - r1)) + N(r2)/(c (r2 - r1)(x - r2)), c (r1 - r2) = -q
+    [mul(K, [neg(K, N(r1)), inv_(K, q), inv_(K, sub(K, x, r1))]),
+     mul(K, [N(r2), inv_(K, q), inv_(K, sub(K, x, r2))])]
+end
 
 # ---- polynomials
 

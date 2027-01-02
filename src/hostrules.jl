@@ -28,7 +28,20 @@ const HOST_RULES = Dict{String,Vector{Any}}(
 _rename_head(e, h, g) = e isa AbstractVector ?
     Any[i == 1 && a == h ? g : _rename_head(a, h, g) for (i, a) in enumerate(e)] : e
 _renamed(h, g) = r -> merge(Dict{String,Any}(r), Dict{String,Any}("result" => _rename_head(r["result"], h, g)))
+# 2.3 #30's F^(a. + b. v_), v a power of a linear function written out: the matcher splits
+# the exponent's sum, and never tries a = 0, b = 1 with v all of it, as Mathematica does;
+# with F^v_ it has v whole (after SymJOSR's _whole_exponent_rule)
+function _whole_exponent(e)
+    e isa AbstractVector || return e
+    e == Any["Add", "a.", Any["Multiply", "b.", "v_"]] && return "v_"
+    e == Any["List", "F", "a", "b"] && return Any["List", "F"]
+    length(e) == 3 && e[1:2] == Any["Add", "a"] && e[3] isa AbstractVector && e[3][1:2] == Any["Multiply", "b"] && return e[3][3]
+    Any[_whole_exponent(a) for a in e]
+end
+_whole_exponent_rule(r) = merge(Dict{String,Any}(r),
+    Dict{String,Any}(k => _whole_exponent(r[k]) for k in ("pattern", "constraints", "result")))
 const HOST_EDITS = Dict{Tuple{String,Int},Function}(
+    ("2.3-Miscellaneous-exponentials.json", 30) => _whole_exponent_rule,
     # 9.3 #58's ExpandIntegrand of N(x)/(a + b x^n) splits over the binomial's roots
     # (ExpandOverRoots, polynomialin.jl)
     ("9.3-Miscellaneous-integration-rules.json", 58) => _renamed("ExpandIntegrand", "ExpandOverRoots"),
