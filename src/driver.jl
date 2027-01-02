@@ -107,6 +107,7 @@ function load_rule(K::Kernel, file, r)
     p, gs, res = r["pattern"], r["constraints"], r["result"]
     isapp(p) && head(p) == "Int" && length(p) == 3 || return ["pattern is not Int[u, x]"]
     slots = slot_names!(Set{String}(), p)
+    gs = _freeq_bound(gs, slots)
     unk = unknown!(unknown!(Set{String}(), K, gs, slots), K, res, slots)
     isempty(unk) || return sort!(collect(unk))
     try
@@ -118,6 +119,16 @@ function load_rule(K::Kernel, file, r)
         [err.msg]
     end
 end
+# the constraints with each FreeQ list less its names the pattern does not bind: in Mathematica
+# such a name is a symbol, free of x (1.2.1.9 #22 and #25, for A + B x, list C as well)
+function _freeq_bound(gs, slots)
+    map(gs) do g
+        (isapp(g) && head(g) == "FreeQ" && length(g) == 3 && isapp(g[2]) && head(g[2]) == "List") || return g
+        keep = [n for n in args(g[2]) if !(n isa AbstractString) || n in slots || n == "x"]
+        length(keep) == length(args(g[2])) ? g : Any["FreeQ", Any["List", keep...], g[3]]
+    end
+end
+
 "the pattern to compile, when rule_info changes it"
 compiled_osr(::Kernel, info, p) = p
 
