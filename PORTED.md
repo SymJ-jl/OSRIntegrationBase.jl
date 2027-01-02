@@ -50,8 +50,8 @@ the RUBI test sections with the base's version.
 | `special.jl`: `PolyLog` (its simplifications for orders <= 1), `LogIntegral`, `LogGamma`; values of Li_s(z) for any order and of ζ at complex points | `heads.jl` (`_polylog`), `specialfunctions.jl` | Values by series, inversion and the expansion in log z, in BigFloat, not by SymJ's numeric functions | #42 |
 | `logarithm.jl`: `InverseFunctionFreeQ`, `MemberQ`, `ProductQ`, `FunctionOfLog`, `RationalFunctionExponents` (as a head) | `structure.jl`, `utilities.jl`, `sums.jl`, `simpler.jl` | `MemberQ` compares a function's name by its Julia name | #42 |
 | `algebra.jl`: `ExpandIntegrand` of P(x) (a + b log(...))^n, x in the logs through one linear w, in powers of w (`_expand_log_linear_product`) | `utilities.jl` | P's coefficients in w by `_shift` | #42 |
-| `special.jl`: FresnelS, FresnelC, SinIntegral, CosIntegral, SinhIntegral, CoshIntegral, ProductLog, ExpIntegralE (elementary for n <= 0), Zeta (and Hurwitz), PolyGamma (ψ^(-1) = log Γ), BesselJ, HypergeometricPFQ, Factorial, EulerGamma; their values, and derivatives for verify | `heads.jl`, `specialfunctions.jl` | Values by series in BigFloat; PolyGamma of other negative or non-integer orders a stand-in value, checked by its derivative only | — |
-| `algebra.jl`: D of the special functions, of one argument and of two (the first free of x) | `derivatives.jl` | — | — |
+| `special.jl`: FresnelS, FresnelC, SinIntegral, CosIntegral, SinhIntegral, CoshIntegral, ProductLog, ExpIntegralE (elementary for n <= 0), Zeta (and Hurwitz), PolyGamma (ψ^(-1) = log Γ), BesselJ, HypergeometricPFQ, Factorial, EulerGamma; their values, and derivatives for verify | `heads.jl`, `specialfunctions.jl` | Values by series in BigFloat; PolyGamma of other negative or non-integer orders a stand-in value, checked by its derivative only | #43 |
+| `algebra.jl`: D of the special functions, of one argument and of two (the first free of x) | `derivatives.jl` | — | #43 |
 
 Also from SymJOSR, as hooks rather than code: `cycle_key` (#4), whose default in the base adds
 no test; SymJOSR supplies its own key.
