@@ -182,6 +182,10 @@ function divrem(K::Kernel, u, v, x)
     R, m = map(c -> simplify(K, c), P), length(D) - 1
     n = length(R) - 1 - m
     n < 0 && return zero_(K), u
+    if !isnum(D[end])
+        r = _pseudo_divrem(K, R, D, m, n, x)
+        r === nothing || return r
+    end
     lead = inv_(K, D[end])
     Q = Any[zero_(K) for _ in 0:n]
     for i in n+1:-1:1
@@ -190,6 +194,32 @@ function divrem(K::Kernel, u, v, x)
         for j in 1:m; R[i+j-1] = simplify(K, sub(K, R[i+j-1], mul(K, [q, D[j]]))); end
     end
     _poly(K, Q, x), _poly(K, R[1:m], x)
+end
+# divrem for a leading coefficient L that is not a number: lowest terms at each step take a
+# gcd of polynomials in the other symbols, and that can take seconds or minutes, past any
+# time limit (1.4.1 #81's guard, v a quadratic with leading coefficient -625d - 1000f - 2500h,
+# 1.2.2.5 #30; with c, 1.2.2.5 #55). Instead, free of fractions, L^(n+1) u = Q v + R, by
+# expansion alone. A zero remainder returns nothing, for the quotient in lowest terms;
+# otherwise Q and R over L^(n+1).
+function _pseudo_divrem(K, R, D, m, n, x)
+    L, R = D[end], copy(R)
+    Q = Any[zero_(K) for _ in 0:n]
+    try
+        for i in n+1:-1:1
+            check_deadline()
+            q = R[i+m]
+            Q = Any[expand(K, mul(K, [L, c])) for c in Q]
+            Q[i] = q
+            R = Any[expand(K, mul(K, [L, c])) for c in R]
+            for j in 1:m+1; R[i+j-1] = expand(K, sub(K, R[i+j-1], mul(K, [q, D[j]]))); end
+        end
+    catch err
+        err isa OSRError || rethrow()              # too large
+        return nothing
+    end
+    all(c -> isazero(K, c), R[1:m]) && return nothing
+    d = pow(K, L, number(K, -(n + 1)))
+    _poly(K, [mul(K, [c, d]) for c in Q], x), _poly(K, [mul(K, [c, d]) for c in R[1:m]], x)
 end
 # du/dx: a polynomial's coefficient by coefficient, others by the rules of differentiation
 # (a function without a rule here, such as EllipticE, throws)
@@ -427,8 +457,59 @@ function expand_integrand(K, u, x)
     issum(v) && return v
     # a rational function in partial fractions over its denominator's own factors, as RUBI's
     # Apart (1/((a + c x^4)^2 (d + e x)), 1.3.1 #405)
-    v = rational_in_x(K, u, x) ? _apart(K, u, x) : nothing
+    v = rational_in_x(K, u, x) ? _apart(K, u, x) : _expand_rational_part(K, u, x)
+    v === nothing && (v = _expand_in_power(K, u, x))
     v === nothing ? throw(OSRError("ExpandIntegrand: not done")) : v
+end
+# u = r w, r a product of powers of linear functions, two or more, and w the other factors: r
+# in partial fractions, each term times w, as RUBI's ExpandIntegrand does (a + b x + c x^2)^p
+# (d + e x)^m (f + g x)^n for p not an integer, 1.2.1.3 #174 (1.2.1.4 #859); or nothing. (Not
+# r over a quadratic: 1.2.1.3 #96 then took 1.2.2.4 #405 past the time limit.)
+function _expand_rational_part(K, u, x)
+    isprod(u) || return nothing
+    fs = factors(K, u)
+    rs = filter(f -> rational_in_x(K, f, x), fs)
+    (isempty(rs) || length(rs) == length(fs)) && return nothing
+    r = mul(K, rs)
+    _x_factors(K, r, x) >= 2 || return nothing
+    ts = expand_linear(K, r, x)
+    (ts === nothing || length(ts) < 2) && return nothing
+    w = mul(K, filter(f -> !rational_in_x(K, f, x), fs))
+    add(K, [mul(K, [t, w]) for t in ts])
+end
+# u a rational function of x^n, n not a number: expanded in t = x^n, and x^n put back, as
+# RUBI's ExpandIntegrand does (d + e x^n)^q (a + b x^n + c x^(2n))^p, 1.2.3.3 #22 and #32;
+# or nothing
+function _expand_in_power(K, u, x)
+    es = Any[]
+    _symbolic_xpowers!(es, K, u, x)
+    t = _tvar(K)
+    for e in sort(es, by = e -> leafcount(K, e))
+        v = pow(K, x, e)
+        r = _subst_for(K, v, u, x)
+        (r === nothing || !rational_in_x(K, r, t)) && continue
+        w = try
+            expand_integrand(K, r, t)
+        catch err
+            err isa OSRError || rethrow()
+            continue
+        end
+        issum(w) && return subst(K, w, t, v)
+    end
+    nothing
+end
+# the exponents of x in u that are not numbers
+function _symbolic_xpowers!(es, K, u, x)
+    if ispow(u)
+        b, e = base_exp(K, u)
+        isequal(b, x) && !isnum(e) && !has(e, x) && !any(f -> isequal(f, e), es) && push!(es, e)
+        _symbolic_xpowers!(es, K, b, x)
+    elseif issum(u)
+        foreach(w -> _symbolic_xpowers!(es, K, w, x), terms(K, u))
+    elseif isprod(u)
+        foreach(w -> _symbolic_xpowers!(es, K, w, x), factors(K, u))
+    end
+    es
 end
 # (not with cancel over coefficients with radicals, as 1.3.3 #14's quadratics have: that ran
 # past the time limit, 1.3.1 #151-#157; with roots of numbers, in the field they generate; with

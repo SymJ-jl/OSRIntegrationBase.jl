@@ -124,6 +124,12 @@ intpart(K, u) = isexactnum(u) ? number(K, trunc(BigInt, numval(u))) :
 @osrfunc IntegerPart(K, u) = intpart(K, u)
 @osrfunc FractionalPart(K, u) = sub(K, u, intpart(K, u))
 @osrfunc FracPart(K, u) = sub(K, u, intpart(K, u))
+# Floor[u] of a real number (1.2.3.5 #24, 1.1.3.8 #32: Floor[(q - 1)/2]); Floor[u, n], n Floor[u/n]
+@osrfunc function Floor(K, u, n = nothing)
+    n === nothing || return mul(K, [n, FUNCS["Floor"](K, mul(K, [u, inv_(K, n)]))])
+    (isnum(u) && numval(u) isa Real) || throw(OSRError("Floor: not a real number"))
+    number(K, floor(BigInt, numval(u)))
+end
 
 # Rt[u, n]: an nth root of u. As RUBI's, the factors known to be positive (a positive number,
 # a power of one) come out one by one, and so does the sign for an odd n; the rest stays under
